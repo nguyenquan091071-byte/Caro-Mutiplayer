@@ -55,4 +55,15 @@ Caro-Mutiplayer/
 ├── kiem_thu/
 │   └── gia_lap_tai.py              # Script giả lập nhiều TCP Client chạy bộ test T01–T22
 ├── .gitignore
+├── requirements.txt
 └── README.md
+
+## Chay Giai doan 1
+
+```powershell
+python -m unittest discover -v
+python -m kiem_thu.server_echo
+python -m kiem_thu.client_echo --message "goi tin thu nghiem"
+```
+
+SQL nam tai `co_so_du_lieu/caro_schema_mysql.sql`; giao thuc va framing nam trong `dung_chung/`.
