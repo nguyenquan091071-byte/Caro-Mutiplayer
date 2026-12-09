@@ -1,0 +1,178 @@
+"""MOD-01 & MOD-04: Quản lý phiên đăng nhập, băm khóa phiên và cửa sổ khôi phục 60 giây."""
+
+from datetime import datetime, timedelta
+import hashlib
+import secrets
+import threading
+from typing import Any, Callable, Dict, Optional, Tuple
+import uuid
+
+from dung_chung.hang_so import THOI_GIAN_KHOI_PHUC_S, THOI_HAN_PHIEN_GIO
+from may_chu.ket_noi_csdl import KhoDuLieu
+
+
+def bam_khoa_phien(khoa_phien: str) -> str:
+    """Băm khóa phiên bằng SHA-256 trước khi lưu hoặc tra cứu trong CSDL."""
+    return hashlib.sha256(khoa_phien.encode("utf-8")).hexdigest()
+
+
+class LoiNghiepVu(Exception):
+    """Lỗi nghiệp vụ có mã lỗi và thông điệp gửi về Máy khách."""
+
+    def __init__(self, ma_loi: str, thong_diep: str) -> None:
+        super().__init__(thong_diep)
+        self.ma_loi = ma_loi
+        self.thong_diep = thong_diep
+
+
+class QuanLyPhien:
+    """Quản lý đăng nhập nhanh, xác thực phiên, đổi tên và khôi phục kết nối 60s."""
+
+    def __init__(self, csdl: KhoDuLieu) -> None:
+        self.csdl = csdl
+        self._khoa = threading.RLock()
+        # Ánh xạ kết nối socket <-> ma_nguoi_choi
+        self._ket_noi_theo_nguoi: Dict[str, Any] = {}
+        self._nguoi_theo_ket_noi: Dict[Any, str] = {}
+        # Bộ đếm thời gian 60s khi người chơi rớt mạng giữa trận
+        self._hen_gio_mat_ket_noi: Dict[str, threading.Timer] = {}
+
+    def dang_nhap(self, ten_hien_thi: str, sock: Any) -> Dict[str, Any]:
+        ten = (ten_hien_thi or "").strip()
+        if not (1 <= len(ten) <= 20):
+            raise LoiNghiepVu("INVALID_NAME", "Tên hiển thị phải từ 1 đến 20 ký tự.")
+
+        if self.csdl.tim_nguoi_choi_theo_ten(ten):
+            raise LoiNghiepVu(
+                "NAME_EXISTS",
+                "Tên hiển thị đã tồn tại. Vui lòng chọn tên khác hoặc dùng Khôi phục phiên.",
+            )
+
+        ma_nguoi_choi = str(uuid.uuid4())
+        try:
+            ho_so = self.csdl.tao_nguoi_choi(ma_nguoi_choi, ten)
+        except Exception as loi:
+            if "DUPLICATE" in str(loi).upper() or "1062" in str(loi):
+                raise LoiNghiepVu("NAME_EXISTS", "Tên hiển thị đã được sử dụng.") from loi
+            raise
+
+        khoa_phien = self._cap_phien_moi(ma_nguoi_choi)
+        self.gan_ket_noi(ma_nguoi_choi, sock)
+
+        return {
+            "nguoi_choi": ho_so,
+            "session_token": khoa_phien,
+            "khoa_phien": khoa_phien,
+            "phong_hoac_tran": None,
+        }
+
+    def khoi_phuc_phien(self, khoa_phien: str, sock: Any) -> Tuple[Dict[str, Any], bool]:
+        """Khôi phục phiên từ khóa phiên; trả về (dữ_liệu_trả_về, vừa_hủy_hẹn_giờ_rớt_mạng)."""
+        token = (khoa_phien or "").strip()
+        if not token:
+            raise LoiNghiepVu("INVALID_SESSION", "Thiếu khóa phiên để khôi phục.")
+
+        phien = self.csdl.tim_phien_theo_bam(bam_khoa_phien(token))
+        if not phien:
+            raise LoiNghiepVu("SESSION_EXPIRED", "Khóa phiên không hợp lệ hoặc đã hết hạn.")
+
+        ma_nguoi_choi = phien["ma_nguoi_choi"]
+        ho_so = self.csdl.lay_nguoi_choi(ma_nguoi_choi)
+        if not ho_so:
+            raise LoiNghiepVu("PLAYER_NOT_FOUND", "Không tìm thấy hồ sơ người chơi.")
+
+        vua_huy_timer = self._huy_hen_gio_mat_ket_noi(ma_nguoi_choi)
+        self.gan_ket_noi(ma_nguoi_choi, sock)
+        self.csdl.cap_nhat_hoat_dong(ma_nguoi_choi)
+
+        return (
+            {
+                "nguoi_choi": ho_so,
+                "session_token": token,
+                "khoa_phien": token,
+                "phong_hoac_tran": None,
+            },
+            vua_huy_timer,
+        )
+
+    def xac_thuc_phien(self, khoa_phien: Optional[str]) -> str:
+        token = (khoa_phien or "").strip()
+        if not token:
+            raise LoiNghiepVu("UNAUTHORIZED", "Thiếu session_token xác thực.")
+
+        phien = self.csdl.tim_phien_theo_bam(bam_khoa_phien(token))
+        if not phien:
+            raise LoiNghiepVu("SESSION_EXPIRED", "Phiên đăng nhập không hợp lệ hoặc đã hết hạn.")
+
+        ma_nguoi_choi = phien["ma_nguoi_choi"]
+        self.csdl.cap_nhat_hoat_dong(ma_nguoi_choi)
+        return ma_nguoi_choi
+
+    def doi_ten(self, ma_nguoi_choi: str, ten_moi: str, dang_tim_tran: bool = False) -> Dict[str, Any]:
+        if dang_tim_tran:
+            raise LoiNghiepVu("IN_QUEUE", "Không thể đổi tên khi đang tìm trận.")
+
+        ten = (ten_moi or "").strip()
+        if not (1 <= len(ten) <= 20):
+            raise LoiNghiepVu("INVALID_NAME", "Tên hiển thị mới phải từ 1 đến 20 ký tự.")
+
+        nguoi_trung = self.csdl.tim_nguoi_choi_theo_ten(ten)
+        if nguoi_trung and nguoi_trung["ma_nguoi_choi"] != ma_nguoi_choi:
+            raise LoiNghiepVu("NAME_EXISTS", "Tên hiển thị này đã có người sử dụng.")
+
+        try:
+            self.csdl.cap_nhat_ten_hien_thi(ma_nguoi_choi, ten)
+        except Exception as loi:
+            if "DUPLICATE" in str(loi).upper() or "1062" in str(loi):
+                raise LoiNghiepVu("NAME_EXISTS", "Tên hiển thị này đã có người sử dụng.") from loi
+            raise
+
+        return {"ten_hien_thi": ten}
+
+    def gan_ket_noi(self, ma_nguoi_choi: str, sock: Any) -> None:
+        with self._khoa:
+            cu = self._ket_noi_theo_nguoi.get(ma_nguoi_choi)
+            if cu is not None and cu is not sock:
+                self._nguoi_theo_ket_noi.pop(cu, None)
+            self._ket_noi_theo_nguoi[ma_nguoi_choi] = sock
+            self._nguoi_theo_ket_noi[sock] = ma_nguoi_choi
+
+    def go_ket_noi(self, sock: Any) -> Optional[str]:
+        with self._khoa:
+            ma = self._nguoi_theo_ket_noi.pop(sock, None)
+            if ma and self._ket_noi_theo_nguoi.get(ma) is sock:
+                self._ket_noi_theo_nguoi.pop(ma, None)
+            return ma
+
+    def lay_ket_noi(self, ma_nguoi_choi: str) -> Optional[Any]:
+        with self._khoa:
+            return self._ket_noi_theo_nguoi.get(ma_nguoi_choi)
+
+    def dat_hen_gio_mat_ket_noi(
+        self,
+        ma_nguoi_choi: str,
+        ham_xu_ly_het_han: Callable[[str], None],
+        giay: int = THOI_GIAN_KHOI_PHUC_S,
+    ) -> None:
+        with self._khoa:
+            self._huy_hen_gio_mat_ket_noi(ma_nguoi_choi)
+            timer = threading.Timer(giay, ham_xu_ly_het_han, args=(ma_nguoi_choi,))
+            timer.daemon = True
+            self._hen_gio_mat_ket_noi[ma_nguoi_choi] = timer
+            timer.start()
+
+    def _huy_hen_gio_mat_ket_noi(self, ma_nguoi_choi: str) -> bool:
+        with self._khoa:
+            timer = self._hen_gio_mat_ket_noi.pop(ma_nguoi_choi, None)
+            if timer:
+                timer.cancel()
+                return True
+            return False
+
+    def _cap_phien_moi(self, ma_nguoi_choi: str) -> str:
+        ma_phien = str(uuid.uuid4())
+        khoa_phien = secrets.token_urlsafe(32)
+        ma_bam = bam_khoa_phien(khoa_phien)
+        het_han = datetime.now() + timedelta(hours=THOI_HAN_PHIEN_GIO)
+        self.csdl.luu_phien_dang_nhap(ma_phien, ma_nguoi_choi, ma_bam, het_han)
+        return khoa_phien
