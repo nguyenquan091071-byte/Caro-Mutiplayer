@@ -59,6 +59,7 @@ class TranDau:
     )
     nuoc_vua_di: Optional[Tuple[int, int]] = None
     khan_gia: List[str] = field(default_factory=list)
+    ket_qua: Optional[str] = None
 
 
 class QuanLySanhVaGhepTran:
@@ -83,6 +84,32 @@ class QuanLySanhVaGhepTran:
     def dang_trong_hang_doi(self, ma_nguoi_choi: str) -> bool:
         with self._khoa:
             return ma_nguoi_choi in self._hang_doi_thuong or ma_nguoi_choi in self._hang_doi_xep_hang
+
+    def choi_voi_may(self, ma_nguoi_choi: str, cap_do_bot: str = "trung_binh") -> List[Tuple[str, str, Dict[str, Any]]]:
+        """Tao van may va tra ve goi bat dau theo cung giao thuc voi tran PvP."""
+        if cap_do_bot not in {"de", "trung_binh", "kho"}:
+            raise LoiNghiepVu("INVALID_BOT_LEVEL", "Cap do bot khong hop le.")
+        with self._khoa:
+            self._kiem_tra_ranh(ma_nguoi_choi)
+            if not self.csdl.lay_nguoi_choi(ma_nguoi_choi):
+                raise LoiNghiepVu("PLAYER_NOT_FOUND", "Khong tim thay nguoi choi.")
+            tran = self._tao_tran_dau("may", ma_nguoi_choi, None, che_do_thoi_gian="tu_do", thoi_luong_giay=None)
+            tran.cap_do_bot = cap_do_bot
+            return self._tao_thong_diep_bat_dau_tran(tran)
+
+    def bat_dau_tran_giai(self, nguoi_x: str, nguoi_o: str) -> List[Tuple[str, str, Dict[str, Any]]]:
+        with self._khoa:
+            if nguoi_x == nguoi_o:
+                raise LoiNghiepVu("INVALID_MATCH", "Mot nguoi choi khong the dau voi chinh minh.")
+            self._kiem_tra_ranh(nguoi_x)
+            self._kiem_tra_ranh(nguoi_o)
+            tran = self._tao_tran_dau("giai", nguoi_x, nguoi_o, che_do_thoi_gian="nhanh_7_phut", thoi_luong_giay=THOI_GIAN_NHANH_GIAY)
+            return self._tao_thong_diep_bat_dau_tran(tran)
+
+    def bat_dau_choi_lai(self, tran_cu: TranDau) -> List[Tuple[str, str, Dict[str, Any]]]:
+        with self._khoa:
+            tran_moi = self._tao_tran_dau("thuong", tran_cu.nguoi_choi_x, tran_cu.nguoi_choi_o, ma_phong=tran_cu.ma_phong, che_do_thoi_gian=tran_cu.che_do_thoi_gian, thoi_luong_giay=tran_cu.thoi_luong_giay)
+            return self._tao_thong_diep_bat_dau_tran(tran_moi)
 
     def _kiem_tra_ranh(self, ma_nguoi_choi: str) -> None:
         if ma_nguoi_choi in self._phong_cua_nguoi:
@@ -449,6 +476,7 @@ class QuanLySanhVaGhepTran:
         tran.trang_thai = "ket_thuc"
         phe_thang = "O" if tran.nguoi_choi_x == nguoi_thua else "X"
         ket_qua = "O_THANG" if phe_thang == "O" else "X_THANG"
+        tran.ket_qua = ket_qua
         nguoi_thang = tran.nguoi_choi_o if phe_thang == "O" else tran.nguoi_choi_x
 
         self._tran_cua_nguoi.pop(tran.nguoi_choi_x, None)

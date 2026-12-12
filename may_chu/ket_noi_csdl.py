@@ -173,6 +173,86 @@ class KhoDuLieu:
             ho_so["hinh_phat"] = self.lay_hinh_phat_hieu_luc(ma_nguoi_choi)
             return ho_so
 
+    def lay_bang_xep_hang(self, gioi_han: int = 100) -> List[Dict[str, Any]]:
+        """Lay BXH theo diem rank, doc duoc ca MySQL va kho RAM."""
+        gioi_han = max(1, min(int(gioi_han), 500))
+        if self.dung_mysql:
+            with self.ket_noi() as conn:
+                cur = conn.cursor(dictionary=True)
+                cur.execute(
+                    "SELECT ma_nguoi_choi,ten_hien_thi,bac_xep_hang,diem_xep_hang,diem_kinh_nghiem,cap_do,so_tran_thang,so_tran_thua FROM nguoi_choi ORDER BY diem_xep_hang DESC, diem_kinh_nghiem DESC, ten_hien_thi LIMIT %s",
+                    (gioi_han,),
+                )
+                rows = cur.fetchall()
+                cur.close()
+        else:
+            with self.khoa:
+                rows = [self._chuan_hoa_ho_so(nc) for nc in self._nguoi_choi.values()]
+            rows.sort(key=lambda nc: (-nc["diem_xep_hang"], -nc["diem_kinh_nghiem"], nc["ten_hien_thi"].casefold()))
+            rows = rows[:gioi_han]
+        for hang, row in enumerate(rows, 1):
+            row["thu_hang"] = hang
+        return rows
+
+    def lay_thu_hang(self, ma_nguoi_choi: str) -> Optional[int]:
+        if self.dung_mysql:
+            with self.ket_noi() as conn:
+                cur = conn.cursor()
+                cur.execute(
+                    "SELECT COUNT(*) + 1 FROM nguoi_choi p JOIN nguoi_choi t ON t.ma_nguoi_choi=%s WHERE p.diem_xep_hang>t.diem_xep_hang OR (p.diem_xep_hang=t.diem_xep_hang AND p.diem_kinh_nghiem>t.diem_kinh_nghiem) OR (p.diem_xep_hang=t.diem_xep_hang AND p.diem_kinh_nghiem=t.diem_kinh_nghiem AND p.ten_hien_thi<t.ten_hien_thi)",
+                    (ma_nguoi_choi,),
+                )
+                row = cur.fetchone()
+                cur.close()
+                return int(row[0]) if row else None
+        with self.khoa:
+            ds = sorted(self._nguoi_choi.values(), key=lambda nc: (-nc["diem_xep_hang"], -nc["diem_kinh_nghiem"], nc["ten_hien_thi"].casefold()))
+            return next((i for i, nc in enumerate(ds, 1) if nc["ma_nguoi_choi"] == ma_nguoi_choi), None)
+
+    def cap_nhat_ket_qua_tran(self, ma_nguoi_thang: str, ma_nguoi_thua: str) -> None:
+        """Cong XP va thong ke sau mot tran thuong hoac tran giai."""
+        if self.dung_mysql:
+            with self.ket_noi() as conn:
+                cur = conn.cursor()
+                cur.execute("UPDATE nguoi_choi SET so_tran_thang=so_tran_thang+1, diem_kinh_nghiem=diem_kinh_nghiem+20 WHERE ma_nguoi_choi=%s", (ma_nguoi_thang,))
+                if cur.rowcount == 0:
+                    raise ValueError("khong tim thay nguoi thang")
+                cur.execute("UPDATE nguoi_choi SET so_tran_thua=so_tran_thua+1, diem_kinh_nghiem=diem_kinh_nghiem+10 WHERE ma_nguoi_choi=%s", (ma_nguoi_thua,))
+                if cur.rowcount == 0:
+                    raise ValueError("khong tim thay nguoi choi")
+                cur.close()
+            return
+        with self.khoa:
+            thang = self._nguoi_choi.get(ma_nguoi_thang)
+            thua = self._nguoi_choi.get(ma_nguoi_thua)
+            if thang:
+                thang["so_tran_thang"] += 1
+                thang["diem_kinh_nghiem"] += 20
+                thang["cap_do"] = min(10, thang["diem_kinh_nghiem"] // 100 + 1)
+            if thua:
+                thua["so_tran_thua"] += 1
+                thua["diem_kinh_nghiem"] += 10
+                thua["cap_do"] = min(10, thua["diem_kinh_nghiem"] // 100 + 1)
+
+    def cap_nhat_thong_ke_tran_xep_hang(self, ma_nguoi_thang: str, ma_nguoi_thua: str) -> None:
+        """Cap nhat so tran ma khong cong XP them lan nua sau khi RankXP da tinh."""
+        if self.dung_mysql:
+            with self.ket_noi() as conn:
+                cur = conn.cursor()
+                cur.execute("UPDATE nguoi_choi SET so_tran_thang=so_tran_thang+1 WHERE ma_nguoi_choi=%s", (ma_nguoi_thang,))
+                if cur.rowcount == 0:
+                    raise ValueError("khong tim thay nguoi thang")
+                cur.execute("UPDATE nguoi_choi SET so_tran_thua=so_tran_thua+1 WHERE ma_nguoi_choi=%s", (ma_nguoi_thua,))
+                if cur.rowcount == 0:
+                    raise ValueError("khong tim thay nguoi thua")
+                cur.close()
+            return
+        with self.khoa:
+            if ma_nguoi_thang in self._nguoi_choi:
+                self._nguoi_choi[ma_nguoi_thang]["so_tran_thang"] += 1
+            if ma_nguoi_thua in self._nguoi_choi:
+                self._nguoi_choi[ma_nguoi_thua]["so_tran_thua"] += 1
+
     def cap_nhat_ten_hien_thi(self, ma_nguoi_choi: str, ten_moi: str) -> None:
         if self.dung_mysql:
             with self.ket_noi() as conn:
@@ -256,6 +336,46 @@ class KhoDuLieu:
         with self.khoa:
             if ma_nguoi_choi in self._nguoi_choi:
                 self._nguoi_choi[ma_nguoi_choi]["lan_cuoi_hoat_dong"] = datetime.now()
+
+    def cap_nhat_rank_xp(self, ma_nguoi_choi: str, bac: str, diem: int, xp: int, cap_do: int) -> None:
+        """Luu cac chi so rank/XP do nghiep vu tinh vao ho so nguoi choi."""
+        if self.dung_mysql:
+            with self.ket_noi() as conn:
+                cur = conn.cursor()
+                cur.execute(
+                    "UPDATE nguoi_choi SET bac_xep_hang=%s, diem_xep_hang=%s, diem_kinh_nghiem=%s, cap_do=%s WHERE ma_nguoi_choi=%s",
+                    (bac, diem, xp, cap_do, ma_nguoi_choi),
+                )
+                if cur.rowcount == 0:
+                    raise ValueError("khong tim thay nguoi choi")
+                cur.close()
+            return
+        with self.khoa:
+            nguoi = self._nguoi_choi.get(ma_nguoi_choi)
+            if nguoi is None:
+                # Cho phep lop nghiep vu giai doan 4 chay doc lap trong RAM.
+                return
+            nguoi.update({"bac_xep_hang": bac, "diem_xep_hang": diem, "diem_kinh_nghiem": xp, "cap_do": cap_do})
+
+    def cap_nhat_rank_xp_batch(self, thay_doi: Dict[str, Dict[str, Any]]) -> None:
+        """Luu cap nhat rank cua hai nguoi trong mot giao dich."""
+        if self.dung_mysql:
+            with self.ket_noi() as conn:
+                cur = conn.cursor()
+                for ma, tt in thay_doi.items():
+                    cur.execute(
+                        "UPDATE nguoi_choi SET bac_xep_hang=%s, diem_xep_hang=%s, diem_kinh_nghiem=%s, cap_do=%s WHERE ma_nguoi_choi=%s",
+                        (tt["bac"], tt["diem"], tt["xp"], tt["cap_do"], ma),
+                    )
+                    if cur.rowcount == 0:
+                        raise ValueError("khong tim thay nguoi choi")
+                cur.close()
+            return
+        with self.khoa:
+            for ma in thay_doi:
+                if ma in self._nguoi_choi:
+                    tt = thay_doi[ma]
+                    self._nguoi_choi[ma].update({"bac_xep_hang": tt["bac"], "diem_xep_hang": tt["diem"], "diem_kinh_nghiem": tt["xp"], "cap_do": tt["cap_do"]})
 
     def lay_hinh_phat_hieu_luc(self, ma_nguoi_choi: str) -> Optional[Dict[str, Any]]:
         hien_tai = datetime.now()
