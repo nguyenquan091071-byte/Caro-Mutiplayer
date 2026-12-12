@@ -1,4 +1,3 @@
-@"
 # HỆ THỐNG GAME CỜ CARO MULTIPLAYER (MÔ HÌNH LẬP TRÌNH MẠNG)
 
 > **Đồ án môn học:** Phân tích Thiết kế Hệ thống & Lập trình mạng  
