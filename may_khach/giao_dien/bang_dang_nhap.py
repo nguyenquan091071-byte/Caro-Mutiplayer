@@ -2,6 +2,7 @@
 # Chức năng N01.1 (Nhập tên), N01.2 (Trạng thái kết nối), N01.3 (Luật chơi), N01.5 (Khôi phục phiên)
 # + Nút Test ECHO kiểm thử thông mạng trực tiếp với kiem_thu/server_echo.py.
 
+import re
 import tkinter as tk
 from tkinter import messagebox, ttk
 
@@ -47,12 +48,51 @@ class BangDangNhap(tk.Frame):
             row=1, column=2, columnspan=2, sticky="e", pady=(6, 0)
         )
 
-        tk.Label(the, text="Tên hiển thị (1 – 20 ký tự):", bg="white", font=("Segoe UI", 10, "bold")).pack(anchor="w")
-        self.o_ten = ttk.Entry(the, font=("Segoe UI", 11))
-        self.o_ten.pack(fill="x", pady=(4, 12))
-        self.o_ten.bind("<Return>", lambda _e: self._bam_vao_sanh())
+        tabs = ttk.Notebook(the)
+        tabs.pack(fill="x", pady=(0, 8))
 
-        ttk.Button(the, text="Vào Sảnh (Tạo phiên mới)", command=self._bam_vao_sanh).pack(fill="x", ipady=4, pady=3)
+        tab_dang_nhap = tk.Frame(tabs, bg="white", padx=12, pady=10)
+        tabs.add(tab_dang_nhap, text="Đăng nhập")
+        tk.Label(tab_dang_nhap, text="Tên đăng nhập", bg="white").pack(anchor="w")
+        self.o_dn_user = ttk.Entry(tab_dang_nhap)
+        self.o_dn_user.pack(fill="x", pady=(3, 8))
+        tk.Label(tab_dang_nhap, text="Mật khẩu", bg="white").pack(anchor="w")
+        self.o_dn_pass = ttk.Entry(tab_dang_nhap, show="*")
+        self.o_dn_pass.pack(fill="x", pady=(3, 10))
+        self.o_dn_pass.bind("<Return>", lambda _e: self._bam_dang_nhap_tk())
+        ttk.Button(
+            tab_dang_nhap, text="Đăng nhập", command=self._bam_dang_nhap_tk
+        ).pack(fill="x")
+
+        tab_dang_ky = tk.Frame(tabs, bg="white", padx=12, pady=10)
+        tabs.add(tab_dang_ky, text="Đăng ký")
+        tk.Label(tab_dang_ky, text="Tên đăng nhập (3–30 ký tự)", bg="white").pack(anchor="w")
+        self.o_dk_user = ttk.Entry(tab_dang_ky)
+        self.o_dk_user.pack(fill="x", pady=(3, 7))
+        tk.Label(tab_dang_ky, text="Tên hiển thị (1–20 ký tự)", bg="white").pack(anchor="w")
+        self.o_dk_ten = ttk.Entry(tab_dang_ky)
+        self.o_dk_ten.pack(fill="x", pady=(3, 7))
+        tk.Label(tab_dang_ky, text="Mật khẩu (6–64 ký tự)", bg="white").pack(anchor="w")
+        self.o_dk_pass = ttk.Entry(tab_dang_ky, show="*")
+        self.o_dk_pass.pack(fill="x", pady=(3, 7))
+        tk.Label(tab_dang_ky, text="Nhập lại mật khẩu", bg="white").pack(anchor="w")
+        self.o_dk_repass = ttk.Entry(tab_dang_ky, show="*")
+        self.o_dk_repass.pack(fill="x", pady=(3, 10))
+        self.o_dk_repass.bind("<Return>", lambda _e: self._bam_dang_ky())
+        ttk.Button(
+            tab_dang_ky, text="Tạo tài khoản", command=self._bam_dang_ky
+        ).pack(fill="x")
+
+        tab_nhanh = tk.Frame(tabs, bg="white", padx=12, pady=10)
+        tabs.add(tab_nhanh, text="Chơi nhanh")
+        tk.Label(tab_nhanh, text="Tên hiển thị (1–20 ký tự)", bg="white").pack(anchor="w")
+        self.o_ten = ttk.Entry(tab_nhanh)
+        self.o_ten.pack(fill="x", pady=(4, 10))
+        self.o_ten.bind("<Return>", lambda _e: self._bam_vao_sanh())
+        ttk.Button(
+            tab_nhanh, text="Vào Sảnh (Tạo phiên mới)", command=self._bam_vao_sanh
+        ).pack(fill="x")
+
         self.nut_khoi_phuc = ttk.Button(
             the, text="Khôi phục phiên trước (khoa_phien)", command=self._bam_khoi_phuc
         )
@@ -102,6 +142,38 @@ class BangDangNhap(tk.Frame):
             return
         if self.app.mang.ket_noi(host, port, bat_heartbeat=False):
             self.app.mang.gui_goi_tin(LOAI_ECHO, {"message": "xin chao tu may_khach"})
+
+    def _bam_dang_nhap_tk(self) -> None:
+        user = self.o_dn_user.get().strip()
+        password = self.o_dn_pass.get()
+        if not user or not password:
+            messagebox.showwarning("Thiếu thông tin", "Vui lòng nhập tên đăng nhập và mật khẩu.")
+            return
+        if self._ket_noi_neu_can():
+            self.app.gui_dang_nhap_tai_khoan(user, password)
+
+    def _bam_dang_ky(self) -> None:
+        user = self.o_dk_user.get().strip()
+        ten = self.o_dk_ten.get().strip() or user[:20]
+        password = self.o_dk_pass.get()
+        password_lap_lai = self.o_dk_repass.get()
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{3,30}", user):
+            messagebox.showwarning(
+                "Tên đăng nhập không hợp lệ",
+                "Tên đăng nhập phải dài 3–30 ký tự, chỉ gồm chữ, số, dấu '.', '_' hoặc '-'.",
+            )
+            return
+        if not (1 <= len(ten) <= 20):
+            messagebox.showwarning("Tên hiển thị không hợp lệ", "Tên hiển thị phải dài 1–20 ký tự.")
+            return
+        if not (6 <= len(password) <= 64):
+            messagebox.showwarning("Mật khẩu không hợp lệ", "Mật khẩu phải dài 6–64 ký tự.")
+            return
+        if password != password_lap_lai:
+            messagebox.showwarning("Mật khẩu không khớp", "Hãy nhập lại đúng mật khẩu.")
+            return
+        if self._ket_noi_neu_can():
+            self.app.gui_dang_ky(user, password, ten)
 
     def _bam_vao_sanh(self) -> None:
         ten = self.o_ten.get().strip()

@@ -1,5 +1,5 @@
 -- Caro Multiplayer - DDL chuan theo Caro_ERD va Bao_cao_Caro
--- 23 bang, 4 view, 2 trigger. Khong dung DROP DATABASE.
+-- 24 bang, 4 view, 2 trigger. Khong dung DROP DATABASE.
 CREATE DATABASE IF NOT EXISTS caro_multiplayer CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE caro_multiplayer;
 
@@ -23,6 +23,12 @@ CREATE TABLE IF NOT EXISTS nguoi_choi (
   ma_nguoi_choi CHAR(36) PRIMARY KEY, ten_hien_thi VARCHAR(20) NOT NULL, bac_xep_hang CHAR(1) NOT NULL DEFAULT 'E', diem_xep_hang INT NOT NULL DEFAULT 0, diem_kinh_nghiem INT NOT NULL DEFAULT 0, cap_do TINYINT NOT NULL DEFAULT 1, so_tran_thang INT NOT NULL DEFAULT 0, so_tran_thua INT NOT NULL DEFAULT 0, ngay_tao DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, lan_cuoi_hoat_dong DATETIME NULL,
   UNIQUE (ten_hien_thi), FOREIGN KEY (bac_xep_hang) REFERENCES bac_rank(bac), FOREIGN KEY (cap_do) REFERENCES cap_do(cap_do)
 ) ENGINE=InnoDB COMMENT='Nguoi choi va diem';
+CREATE TABLE IF NOT EXISTS tai_khoan (
+  ma_nguoi_choi CHAR(36) PRIMARY KEY, ten_dang_nhap VARCHAR(30) NOT NULL UNIQUE,
+  mat_khau_bam VARCHAR(128) NOT NULL, muoi_bam VARCHAR(32) NOT NULL,
+  ngay_tao DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (ma_nguoi_choi) REFERENCES nguoi_choi(ma_nguoi_choi)
+) ENGINE=InnoDB COMMENT='Tai khoan dang nhap';
 CREATE TABLE IF NOT EXISTS phien_dang_nhap (
   ma_phien CHAR(36) PRIMARY KEY, ma_nguoi_choi CHAR(36) NOT NULL, ma_bam_khoa_phien VARCHAR(128) NOT NULL UNIQUE, ngay_tao DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, het_han_luc DATETIME NOT NULL,
   FOREIGN KEY (ma_nguoi_choi) REFERENCES nguoi_choi(ma_nguoi_choi)

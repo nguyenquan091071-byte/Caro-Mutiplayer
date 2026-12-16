@@ -14,12 +14,14 @@ from may_khach.giao_dien.bang_sanh_cho import BangSanhCho
 from may_khach.giao_dien.bang_xep_hang import BangXepHang
 from may_khach.ket_noi_mang import (
     KetNoiMangClient,
+    LOAI_DANG_KY,
     LOAI_DANG_NHAP,
     LOAI_KHOI_PHUC_PHIEN,
     SV_BAT_DAU_TRAN,
     SV_CAP_NHAT_BAN_CO,
     SV_CAP_NHAT_DONG_HO,
     SV_DANG_NHAP_OK,
+    SV_DANG_KY_OK,
     SV_DOI_TEN_OK,
     SV_DOI_THU_KET_NOI_LAI,
     SV_DOI_THU_ROT_MANG,
@@ -75,6 +77,18 @@ class UngDungCaroClient:
 
     def gui_dang_nhap(self, ten: str) -> None:
         self.mang.gui_goi_tin(LOAI_DANG_NHAP, {"ten_hien_thi": ten})
+
+    def gui_dang_nhap_tai_khoan(self, ten_dang_nhap: str, mat_khau: str) -> None:
+        self.mang.gui_goi_tin(
+            LOAI_DANG_NHAP,
+            {"ten_dang_nhap": ten_dang_nhap, "mat_khau": mat_khau},
+        )
+
+    def gui_dang_ky(self, ten_dang_nhap: str, mat_khau: str, ten_hien_thi: str) -> None:
+        self.mang.gui_goi_tin(
+            LOAI_DANG_KY,
+            {"ten_dang_nhap": ten_dang_nhap, "mat_khau": mat_khau, "ten_hien_thi": ten_hien_thi},
+        )
 
     def gui_khoi_phuc_phien(self) -> None:
         self.mang.gui_goi_tin(LOAI_KHOI_PHUC_PHIEN, {"khoa_phien": self.mang.session_token})
@@ -193,7 +207,7 @@ class UngDungCaroClient:
             )
             return
 
-        if loai in (SV_DANG_NHAP_OK, SV_KHOI_PHUC_OK):
+        if loai in (SV_DANG_NHAP_OK, SV_DANG_KY_OK, SV_KHOI_PHUC_OK):
             self.che_do_demo = False
             self.ho_so = d.get("nguoi_choi", d)
             token = d.get("session_token") or d.get("khoa_phien")

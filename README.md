@@ -25,7 +25,7 @@
 * **Giao thức mạng:** TCP Socket (``socket.AF_INET``, ``socket.SOCK_STREAM``) + Đa luồng (``threading``, ``queue.Queue``).
 * **Kỹ thuật đóng gói (Framing):** *Length-Prefixed Framing* (``[4 bytes độ dài gói tin] + [Chuỗi JSON UTF-8]``) nhằm chống hiện tượng dính gói/cắt gói trên luồng TCP.
 * **Giao diện người dùng (Client):** Python Tkinter (vẽ bàn cờ 19×19 bằng ``Canvas``).
-* **Cơ sở dữ liệu:** MySQL (23 bảng, 4 view, 2 trigger) kết nối qua ``mysql-connector-python``.
+* **Cơ sở dữ liệu:** MySQL (24 bảng, 4 view, 2 trigger) kết nối qua ``mysql-connector-python``.
 
 ---
 
@@ -53,7 +53,8 @@ Caro-Mutiplayer/
 │   ├── ket_noi_mang.py             # Luồng nền nhận gói tin từ Máy chủ & đo độ trễ RTT
 │   └── giao_dien/                  # Các màn hình: Đăng nhập, Sảnh, Bàn cờ 19x19, Giải đấu
 ├── kiem_thu/
-│   └── gia_lap_tai.py              # Script giả lập nhiều TCP Client chạy bộ test T01–T22
+│   ├── gia_lap_tai.py              # Script giả lập nhiều TCP Client chạy bộ test T01–T22
+│   └── tao_8_tai_khoan_giai.py     # Tạo 8 tài khoản thử nghiệm hạng E, cấp 5
 ├── .gitignore
 ├── requirements.txt
 └── README.md
@@ -67,3 +68,9 @@ python -m kiem_thu.client_echo --message "goi tin thu nghiem"
 ```
 
 SQL nam tai `co_so_du_lieu/caro_schema_mysql.sql`; giao thuc va framing nam trong `dung_chung/`.
+
+### Tài khoản và giải đấu thử nghiệm
+
+- Đăng ký hoặc đăng nhập bằng tên đăng nhập và mật khẩu tại màn hình client. Mật khẩu được lưu bằng PBKDF2-HMAC-SHA256.
+- Sau khi cấu hình MySQL trong `.env` và nạp schema, chạy `python -m kiem_thu.tao_8_tai_khoan_giai` để tạo 8 tài khoản hạng E, cấp 5. Mật khẩu ngẫu nhiên chỉ được in một lần; hãy lưu lại an toàn.
+- Đăng nhập từng tài khoản và đăng ký giải hạng E trong client.

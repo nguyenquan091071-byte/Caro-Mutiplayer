@@ -48,6 +48,7 @@ class KhoDuLieu:
 
         # Bộ lưu trữ RAM (dùng khi chạy test hoặc chưa cấu hình MySQL)
         self._nguoi_choi: Dict[str, Dict[str, Any]] = {}
+        self._tai_khoan: Dict[str, Dict[str, Any]] = {}
         self._phien: Dict[str, Dict[str, Any]] = {}  # key: ma_bam_khoa_phien
         self._hinh_phat: Dict[str, List[Dict[str, Any]]] = {}  # key: ma_nguoi_choi
 
@@ -70,6 +71,18 @@ class KhoDuLieu:
                 cur = conn.cursor()
                 cur.execute("SELECT 1")
                 cur.fetchone()
+                cur.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS tai_khoan (
+                        ma_nguoi_choi CHAR(36) PRIMARY KEY,
+                        ten_dang_nhap VARCHAR(30) NOT NULL UNIQUE,
+                        mat_khau_bam VARCHAR(128) NOT NULL,
+                        muoi_bam VARCHAR(32) NOT NULL,
+                        ngay_tao DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        FOREIGN KEY (ma_nguoi_choi) REFERENCES nguoi_choi(ma_nguoi_choi)
+                    ) ENGINE=InnoDB
+                    """
+                )
                 cur.close()
             self.dung_mysql = True
         except Exception as loi:
@@ -191,6 +204,66 @@ class KhoDuLieu:
             if ma_nguoi_choi in self._nguoi_choi:
                 self._nguoi_choi[ma_nguoi_choi]["ten_hien_thi"] = ten_moi
                 self._nguoi_choi[ma_nguoi_choi]["lan_cuoi_hoat_dong"] = datetime.now()
+
+    def tao_tai_khoan(
+        self,
+        ma_nguoi_choi: str,
+        ten_dang_nhap: str,
+        ten_hien_thi: str,
+        mat_khau_bam: str,
+        muoi_bam: str,
+    ) -> Dict[str, Any]:
+        if self.dung_mysql:
+            with self.ket_noi() as conn:
+                cur = conn.cursor()
+                cur.execute(
+                    "INSERT INTO nguoi_choi (ma_nguoi_choi, ten_hien_thi) VALUES (%s, %s)",
+                    (ma_nguoi_choi, ten_hien_thi),
+                )
+                cur.execute(
+                    """
+                    INSERT INTO tai_khoan
+                        (ma_nguoi_choi, ten_dang_nhap, mat_khau_bam, muoi_bam)
+                    VALUES (%s, %s, %s, %s)
+                    """,
+                    (ma_nguoi_choi, ten_dang_nhap, mat_khau_bam, muoi_bam),
+                )
+                cur.close()
+            return self.lay_nguoi_choi(ma_nguoi_choi) or {}
+
+        with self.khoa:
+            key = ten_dang_nhap.lower()
+            if key in self._tai_khoan:
+                raise ValueError("DUPLICATE_USERNAME")
+            ho_so = self.tao_nguoi_choi(ma_nguoi_choi, ten_hien_thi)
+            self._tai_khoan[key] = {
+                "ma_nguoi_choi": ma_nguoi_choi,
+                "ten_dang_nhap": ten_dang_nhap,
+                "mat_khau_bam": mat_khau_bam,
+                "muoi_bam": muoi_bam,
+            }
+            return ho_so
+
+    def tim_tai_khoan(self, ten_dang_nhap: str) -> Optional[Dict[str, Any]]:
+        if self.dung_mysql:
+            with self.ket_noi() as conn:
+                cur = conn.cursor(dictionary=True)
+                cur.execute(
+                    """
+                    SELECT ma_nguoi_choi, ten_dang_nhap, mat_khau_bam, muoi_bam
+                    FROM tai_khoan
+                    WHERE LOWER(ten_dang_nhap) = LOWER(%s)
+                    LIMIT 1
+                    """,
+                    (ten_dang_nhap,),
+                )
+                row = cur.fetchone()
+                cur.close()
+                return row
+
+        with self.khoa:
+            tk = self._tai_khoan.get(ten_dang_nhap.lower())
+            return dict(tk) if tk else None
 
     def luu_phien_dang_nhap(
         self,

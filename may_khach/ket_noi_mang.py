@@ -34,6 +34,7 @@ LOAI_ECHO = "ECHO"                              # Kiểm thử thông mạng v�
 LOAI_PING = "PING"
 LOAI_PONG = "PONG"
 LOAI_DANG_NHAP = "DANG_NHAP"                    # N01.1
+LOAI_DANG_KY = "DANG_KY"
 LOAI_KHOI_PHUC_PHIEN = "KHOI_PHUC_PHIEN"        # N01.5
 LOAI_DOI_TEN = "DOI_TEN"                        # N02.3
 LOAI_CHOI_VOI_MAY = "CHOI_VOI_MAY"              # N01.4
@@ -60,6 +61,7 @@ LOAI_ROI_PHONG = "ROI_PHONG"                    # N09.4
 # --- Mã loại gói tin (type) Máy chủ -> Máy khách ---
 SV_ECHO_RESULT = "ECHO_RESULT"
 SV_DANG_NHAP_OK = "DANG_NHAP_RESULT"
+SV_DANG_KY_OK = "DANG_KY_RESULT"
 SV_KHOI_PHUC_OK = "KHOI_PHUC_PHIEN_RESULT"
 SV_DOI_TEN_OK = "DOI_TEN_RESULT"
 SV_TRANG_THAI_PHONG = "TRANG_THAI_PHONG"
@@ -181,7 +183,7 @@ class KetNoiMangClient:
             "type": loai,
             "data": du_lieu or {},
         }
-        if self.session_token and loai not in (LOAI_DANG_NHAP, LOAI_ECHO):
+        if self.session_token and loai not in (LOAI_DANG_NHAP, LOAI_DANG_KY, LOAI_ECHO):
             goi["session_token"] = self.session_token
 
         try:

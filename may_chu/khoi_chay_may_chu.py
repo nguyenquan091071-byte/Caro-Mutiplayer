@@ -11,6 +11,7 @@ from dung_chung.hang_so import (
     HOST_MAC_DINH,
     LOAI_CHON_QUAN,
     LOAI_CHON_THOI_GIAN,
+    LOAI_DANG_KY,
     LOAI_DANG_NHAP,
     LOAI_DOI_TEN,
     LOAI_ECHO,
@@ -29,6 +30,7 @@ from dung_chung.hang_so import (
     PORT_MAC_DINH,
     SU_KIEN_KHONG_CAN_PHIEN,
     SV_DANG_NHAP_OK,
+    SV_DANG_KY_OK,
     SV_DOI_TEN_OK,
     SV_DOI_THU_KET_NOI_LAI,
     SV_DOI_THU_ROT_MANG,
@@ -185,8 +187,29 @@ class MayChuCaro:
                 self._gui_toi_socket(sock, tao_phan_hoi(LOAI_PONG, du_lieu, ma_yeu_cau))
                 return
 
+            if loai == LOAI_DANG_KY:
+                ket_qua = self.phien.dang_ky(
+                    du_lieu.get("ten_dang_nhap", ""),
+                    du_lieu.get("mat_khau", ""),
+                    du_lieu.get("ten_hien_thi", ""),
+                    sock,
+                )
+                self._gui_toi_socket(sock, tao_phan_hoi(SV_DANG_KY_OK, ket_qua, ma_yeu_cau))
+                return
+
             if loai == LOAI_DANG_NHAP:
-                ket_qua = self.phien.dang_nhap(du_lieu.get("ten_hien_thi", ""), sock)
+                ket_qua = self.phien.dang_nhap(
+                    du_lieu.get("ten_hien_thi", ""),
+                    sock,
+                    ten_dang_nhap=du_lieu.get("ten_dang_nhap", ""),
+                    mat_khau=du_lieu.get("mat_khau", ""),
+                )
+                if du_lieu.get("ten_dang_nhap"):
+                    ma_nguoi_choi = ket_qua["nguoi_choi"]["ma_nguoi_choi"]
+                    trang_thai_cu, doi_thu = self.sanh.lay_trang_thai_khi_khoi_phuc(ma_nguoi_choi)
+                    ket_qua["phong_hoac_tran"] = trang_thai_cu
+                    if doi_thu:
+                        self._gui_toi_nguoi_choi(doi_thu, SV_DOI_THU_KET_NOI_LAI, {})
                 self._gui_toi_socket(sock, tao_phan_hoi(SV_DANG_NHAP_OK, ket_qua, ma_yeu_cau))
                 return
 

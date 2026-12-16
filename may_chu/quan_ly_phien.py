@@ -2,6 +2,8 @@
 
 from datetime import datetime, timedelta
 import hashlib
+import hmac
+import re
 import secrets
 import threading
 from typing import Any, Callable, Dict, Optional, Tuple
@@ -14,6 +16,12 @@ from may_chu.ket_noi_csdl import KhoDuLieu
 def bam_khoa_phien(khoa_phien: str) -> str:
     """Băm khóa phiên bằng SHA-256 trước khi lưu hoặc tra cứu trong CSDL."""
     return hashlib.sha256(khoa_phien.encode("utf-8")).hexdigest()
+
+
+def _bam_mat_khau(mat_khau: str, muoi: str) -> str:
+    return hashlib.pbkdf2_hmac(
+        "sha256", mat_khau.encode("utf-8"), muoi.encode("utf-8"), 100_000
+    ).hex()
 
 
 class LoiNghiepVu(Exception):
@@ -37,7 +45,80 @@ class QuanLyPhien:
         # Bộ đếm thời gian 60s khi người chơi rớt mạng giữa trận
         self._hen_gio_mat_ket_noi: Dict[str, threading.Timer] = {}
 
-    def dang_nhap(self, ten_hien_thi: str, sock: Any) -> Dict[str, Any]:
+    def dang_ky(
+        self, ten_dang_nhap: str, mat_khau: str, ten_hien_thi: str, sock: Any
+    ) -> Dict[str, Any]:
+        user = (ten_dang_nhap or "").strip()
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{3,30}", user):
+            raise LoiNghiepVu(
+                "INVALID_USERNAME",
+                "Tên đăng nhập phải dài 3–30 ký tự, chỉ gồm chữ cái, số và '_', '.', '-'.",
+            )
+        if not (6 <= len(mat_khau or "") <= 64):
+            raise LoiNghiepVu("INVALID_PASSWORD", "Mật khẩu phải dài từ 6 đến 64 ký tự.")
+
+        ten = (ten_hien_thi or user[:20]).strip()
+        if not (1 <= len(ten) <= 20):
+            raise LoiNghiepVu("INVALID_NAME", "Tên hiển thị phải từ 1 đến 20 ký tự.")
+        if self.csdl.tim_tai_khoan(user):
+            raise LoiNghiepVu("USERNAME_EXISTS", "Tên đăng nhập đã tồn tại.")
+        if self.csdl.tim_nguoi_choi_theo_ten(ten):
+            raise LoiNghiepVu("NAME_EXISTS", "Tên hiển thị đã tồn tại. Vui lòng chọn tên khác.")
+
+        ma_nguoi_choi = str(uuid.uuid4())
+        muoi = secrets.token_hex(16)
+        mat_khau_bam = _bam_mat_khau(mat_khau, muoi)
+        try:
+            ho_so = self.csdl.tao_tai_khoan(ma_nguoi_choi, user, ten, mat_khau_bam, muoi)
+        except Exception as loi:
+            if "DUPLICATE" in str(loi).upper() or "1062" in str(loi):
+                raise LoiNghiepVu(
+                    "USERNAME_EXISTS", "Tên đăng nhập hoặc tên hiển thị đã tồn tại."
+                ) from loi
+            raise
+
+        khoa_phien = self._cap_phien_moi(ma_nguoi_choi)
+        self.gan_ket_noi(ma_nguoi_choi, sock)
+        return {
+            "nguoi_choi": ho_so,
+            "session_token": khoa_phien,
+            "khoa_phien": khoa_phien,
+            "phong_hoac_tran": None,
+        }
+
+    def dang_nhap(
+        self,
+        ten_hien_thi: str = "",
+        sock: Any = None,
+        ten_dang_nhap: str = "",
+        mat_khau: str = "",
+    ) -> Dict[str, Any]:
+        user = (ten_dang_nhap or "").strip()
+        if user or mat_khau:
+            if not user or not mat_khau:
+                raise LoiNghiepVu("INVALID_CREDENTIALS", "Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu.")
+            tk = self.csdl.tim_tai_khoan(user)
+            if not tk:
+                raise LoiNghiepVu("INVALID_CREDENTIALS", "Tên đăng nhập hoặc mật khẩu không đúng.")
+            digest = _bam_mat_khau(mat_khau, tk["muoi_bam"])
+            if not hmac.compare_digest(digest, tk["mat_khau_bam"]):
+                raise LoiNghiepVu("INVALID_CREDENTIALS", "Tên đăng nhập hoặc mật khẩu không đúng.")
+
+            ma_nguoi_choi = tk["ma_nguoi_choi"]
+            ho_so = self.csdl.lay_nguoi_choi(ma_nguoi_choi)
+            if not ho_so:
+                raise LoiNghiepVu("PLAYER_NOT_FOUND", "Không tìm thấy hồ sơ người chơi.")
+            self._huy_hen_gio_mat_ket_noi(ma_nguoi_choi)
+            khoa_phien = self._cap_phien_moi(ma_nguoi_choi)
+            self.gan_ket_noi(ma_nguoi_choi, sock)
+            self.csdl.cap_nhat_hoat_dong(ma_nguoi_choi)
+            return {
+                "nguoi_choi": ho_so,
+                "session_token": khoa_phien,
+                "khoa_phien": khoa_phien,
+                "phong_hoac_tran": None,
+            }
+
         ten = (ten_hien_thi or "").strip()
         if not (1 <= len(ten) <= 20):
             raise LoiNghiepVu("INVALID_NAME", "Tên hiển thị phải từ 1 đến 20 ký tự.")
