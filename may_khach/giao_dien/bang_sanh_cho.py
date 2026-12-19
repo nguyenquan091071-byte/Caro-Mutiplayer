@@ -7,7 +7,6 @@ from tkinter import messagebox, simpledialog, ttk
 from typing import Dict, List
 
 from may_khach.giao_dien.bang_luat_choi import mo_bang_luat_choi
-from may_khach.giao_dien.giao_dien_chung import MAU, tao_the
 from may_khach.ket_noi_mang import (
     LOAI_CHOI_VOI_MAY,
     LOAI_DOI_TEN,
@@ -26,124 +25,95 @@ DS_DO_KHO_BOT = {"1 - Dễ": 1, "2 - Trung bình": 2, "3 - Khó": 3}
 
 class BangSanhCho(tk.Frame):
     def __init__(self, cha, ung_dung):
-        super().__init__(cha, bg=MAU["nen"])
+        super().__init__(cha, bg="#f1f5f9")
         self.app = ung_dung
         self.dang_tim_tran = False
         self._tao_giao_dien()
 
     def _tao_giao_dien(self) -> None:
-        thanh_tren = tk.Frame(self, bg=MAU["nen_toi"], padx=18, pady=12)
+        thanh_tren = tk.Frame(self, bg="#1b4965", padx=16, pady=10)
         thanh_tren.pack(fill="x")
 
         self.nhan_ho_so = tk.Label(
             thanh_tren,
-            text="Người chơi: ---  |  Cấp 1 (0 KN)  |  Hạng E (0 điểm)",
-            fg="#f8fafc",
-            bg=MAU["nen_toi"],
-            font=("Segoe UI", 11, "bold"),
+            text="Người chơi: --- | Cấp 1 (0 KN) | Hạng E (0 điểm)",
+            fg="white", bg="#1b4965", font=("Segoe UI", 11, "bold"),
         )
         self.nhan_ho_so.pack(side="left")
 
         self.nhan_mang = tk.Label(
-            thanh_tren,
-            text="● Đã kết nối",
-            fg="#4ade80",
-            bg="#1e293b",
-            font=("Segoe UI", 9, "bold"),
-            padx=10,
-            pady=4,
+            thanh_tren, text="● Đã kết nối", fg="#86efac", bg="#1b4965", font=("Segoe UI", 9, "bold")
         )
         self.nhan_mang.pack(side="right")
 
-        ttk.Button(thanh_tren, text="✎ Đổi tên", style="Header.TButton", command=self._bam_doi_ten).pack(
-            side="right", padx=10
-        )
+        ttk.Button(thanh_tren, text="Đổi tên", command=self._bam_doi_ten).pack(side="right", padx=10)
 
-        than = tk.Frame(self, bg=MAU["nen"], padx=18, pady=16)
+        than = tk.Frame(self, bg="#f1f5f9", padx=16, pady=14)
         than.pack(fill="both", expand=True)
 
-        cot_trai = tk.Frame(than, bg=MAU["nen"])
-        cot_trai.pack(side="left", fill="both", expand=True, padx=(0, 12))
+        cot_trai = tk.Frame(than, bg="#f1f5f9")
+        cot_trai.pack(side="left", fill="both", expand=True, padx=(0, 10))
 
         # 1. Chế độ thi đấu
-        the_cd, hop_che_do = tao_the(cot_trai, "⚔ Chế độ thi đấu")
-        the_cd.pack(fill="x", pady=(0, 12))
+        hop_che_do = tk.LabelFrame(cot_trai, text="Chế độ thi đấu", bg="white", padx=12, pady=10)
+        hop_che_do.pack(fill="x", pady=(0, 10))
 
-        self.nut_dau_rank = ttk.Button(
-            hop_che_do,
-            text="🏆 Chơi ngay (Đấu xếp hạng - 7 phút)",
-            style="Primary.TButton",
-            command=self._bam_dau_rank,
-        )
-        self.nut_dau_rank.pack(fill="x", pady=(0, 6))
+        self.nut_dau_rank = ttk.Button(hop_che_do, text="🏆 Chơi ngay (Đấu xếp hạng - 7 phút)", command=self._bam_dau_rank)
+        self.nut_dau_rank.pack(fill="x", ipady=5, pady=3)
 
-        self.nut_dau_thuong = ttk.Button(
-            hop_che_do,
-            text="⚡ Đấu thường (Ghép nhanh FIFO)",
-            style="Success.TButton",
-            command=self._bam_dau_thuong,
-        )
-        self.nut_dau_thuong.pack(fill="x", pady=(0, 8))
+        self.nut_dau_thuong = ttk.Button(hop_che_do, text="⚡ Đấu thường (Ghép nhanh FIFO)", command=self._bam_dau_thuong)
+        self.nut_dau_thuong.pack(fill="x", ipady=5, pady=3)
 
-        khung_bot = tk.Frame(hop_che_do, bg=MAU["the"])
-        khung_bot.pack(fill="x", pady=(2, 0))
-        tk.Label(khung_bot, text="🤖 Chơi với máy:", bg=MAU["the"], fg=MAU["chu_phu"], font=("Segoe UI", 9, "bold")).pack(
-            side="left"
-        )
+        khung_bot = tk.Frame(hop_che_do, bg="white")
+        khung_bot.pack(fill="x", pady=(6, 2))
+        tk.Label(khung_bot, text="🤖 Chơi với máy:", bg="white", font=("Segoe UI", 9, "bold")).pack(side="left")
         self.bien_do_kho = tk.StringVar(value="2 - Trung bình")
         ttk.Combobox(
             khung_bot, textvariable=self.bien_do_kho, values=list(DS_DO_KHO_BOT.keys()), state="readonly", width=15
-        ).pack(side="left", padx=8)
+        ).pack(side="left", padx=6)
         self.nut_bot = ttk.Button(khung_bot, text="Bắt đầu", command=self._bam_choi_may)
         self.nut_bot.pack(side="left", fill="x", expand=True)
 
-        self.khung_tim = tk.Frame(
-            hop_che_do, bg="#fef3c7", highlightbackground="#f59e0b", highlightthickness=1, padx=10, pady=8
-        )
+        self.khung_tim = tk.Frame(hop_che_do, bg="#fef3c7", bd=1, relief="solid", padx=8, pady=6)
         self.nhan_tim = tk.Label(
             self.khung_tim, text="⏳ Đang tìm đối thủ...", bg="#fef3c7", fg="#92400e", font=("Segoe UI", 9, "bold")
         )
         self.nhan_tim.pack(side="left")
-        ttk.Button(self.khung_tim, text="Hủy tìm", style="Danger.TButton", command=self._bam_huy_tim).pack(side="right")
+        ttk.Button(self.khung_tim, text="Hủy tìm", command=self._bam_huy_tim).pack(side="right")
 
-        self.nhan_phat = tk.Label(hop_che_do, text="", bg=MAU["the"], fg=MAU["do"], font=("Segoe UI", 9, "bold"))
-        self.nhan_phat.pack(anchor="w", pady=(6, 0))
+        self.nhan_phat = tk.Label(hop_che_do, text="", bg="white", fg="#dc2626", font=("Segoe UI", 9))
+        self.nhan_phat.pack(anchor="w", pady=(4, 0))
 
         # 2. Phòng chơi tự tạo
-        the_phong, hop_phong = tao_the(cot_trai, "🏠 Phòng chơi tự tạo (Ván thường - N02)")
-        the_phong.pack(fill="x", pady=(0, 12))
+        hop_phong = tk.LabelFrame(cot_trai, text="Phòng chơi tự tạo (Ván thường - N02)", bg="white", padx=12, pady=10)
+        hop_phong.pack(fill="x", pady=(0, 10))
 
-        self.nut_tao_phong = ttk.Button(
-            hop_phong, text="➕ Tạo phòng mới", style="Primary.TButton", command=self._bam_tao_phong
-        )
-        self.nut_tao_phong.pack(fill="x", pady=(0, 10))
+        self.nut_tao_phong = ttk.Button(hop_phong, text="➕ Tạo phòng mới", command=self._bam_tao_phong)
+        self.nut_tao_phong.pack(fill="x", ipady=4, pady=(0, 8))
 
-        hang_vao = tk.Frame(hop_phong, bg=MAU["the"])
+        hang_vao = tk.Frame(hop_phong, bg="white")
         hang_vao.pack(fill="x")
-        tk.Label(hang_vao, text="Mã phòng:", bg=MAU["the"], fg=MAU["chu_phu"], font=("Segoe UI", 9, "bold")).pack(
-            side="left"
-        )
+        tk.Label(hang_vao, text="Mã phòng:", bg="white").pack(side="left")
         self.o_ma_phong = ttk.Entry(hang_vao, width=16)
-        self.o_ma_phong.pack(side="left", padx=8, fill="x", expand=True)
-        self.o_ma_phong.bind("<Return>", lambda _e: self._bam_vao_phong())
+        self.o_ma_phong.pack(side="left", padx=6, fill="x", expand=True)
         self.nut_vao_phong = ttk.Button(hang_vao, text="Vào phòng", command=self._bam_vao_phong)
         self.nut_vao_phong.pack(side="right")
 
         # 3. Xếp hạng & Giải đấu
-        the_ti, hop_tien_ich = tao_the(cot_trai, "📊 Xếp hạng, Giải đấu & Hướng dẫn")
-        the_ti.pack(fill="x")
+        hop_tien_ich = tk.LabelFrame(cot_trai, text="Xếp hạng & Giải đấu", bg="white", padx=12, pady=10)
+        hop_tien_ich.pack(fill="x")
 
-        ttk.Button(hop_tien_ich, text="📊 Bảng Xếp Hạng (N04.3)", command=self._mo_bxh).pack(fill="x", pady=3)
-        ttk.Button(
-            hop_tien_ich, text="🏅 Đấu Giải 8 Người (N06 - Yêu cầu Cấp ≥ 5)", command=self._mo_giai_dau
-        ).pack(fill="x", pady=3)
-        ttk.Button(
-            hop_tien_ich, text="📖 Luật chơi & Hướng dẫn", command=lambda: mo_bang_luat_choi(self)
-        ).pack(fill="x", pady=3)
+        ttk.Button(hop_tien_ich, text="📊 Bảng Xếp Hạng (N04.3)", command=self._mo_bxh).pack(fill="x", ipady=3, pady=2)
+        ttk.Button(hop_tien_ich, text="🏅 Đấu Giải 8 Người (N06 - Yêu cầu Cấp ≥ 5)", command=self._mo_giai_dau).pack(
+            fill="x", ipady=3, pady=2
+        )
+        ttk.Button(hop_tien_ich, text="📖 Luật chơi & Hướng dẫn", command=lambda: mo_bang_luat_choi(self)).pack(
+            fill="x", ipady=3, pady=2
+        )
 
         # Cột phải: Xem đấu (v_phong_dang_dau - N05.1)
-        the_xem, cot_phai = tao_the(than, "👁 Danh sách trận đang đấu (Khán giả - N05.1)")
-        the_xem.pack(side="right", fill="both", expand=True)
+        cot_phai = tk.LabelFrame(than, text="Danh sách trận đang đấu (Khán giả - N05.1)", bg="white", padx=10, pady=10)
+        cot_phai.pack(side="right", fill="both", expand=True)
 
         cot = ("ma_xem", "che_do", "nguoi_choi", "so_khan_gia")
         self.bang_xem = ttk.Treeview(cot_phai, columns=cot, show="headings", height=16)
@@ -151,20 +121,16 @@ class BangSanhCho(tk.Frame):
         self.bang_xem.heading("che_do", text="Chế độ")
         self.bang_xem.heading("nguoi_choi", text="Hai người chơi")
         self.bang_xem.heading("so_khan_gia", text="Khán giả")
-        self.bang_xem.column("ma_xem", width=90, anchor="center")
-        self.bang_xem.column("che_do", width=85, anchor="center")
-        self.bang_xem.column("nguoi_choi", width=220)
-        self.bang_xem.column("so_khan_gia", width=75, anchor="center")
-        self.bang_xem.tag_configure("chan", background="#ffffff")
-        self.bang_xem.tag_configure("le", background="#f8fafc")
+        self.bang_xem.column("ma_xem", width=85, anchor="center")
+        self.bang_xem.column("che_do", width=80, anchor="center")
+        self.bang_xem.column("nguoi_choi", width=210)
+        self.bang_xem.column("so_khan_gia", width=65, anchor="center")
         self.bang_xem.pack(fill="both", expand=True)
 
-        hang_nut_xem = tk.Frame(cot_phai, bg=MAU["the"], pady=10)
+        hang_nut_xem = tk.Frame(cot_phai, bg="white", pady=8)
         hang_nut_xem.pack(fill="x")
         ttk.Button(hang_nut_xem, text="🔄 Làm mới danh sách", command=self._lam_moi_xem_dau).pack(side="left")
-        ttk.Button(hang_nut_xem, text="👁 Vào xem đấu", style="Primary.TButton", command=self._bam_xem_dau).pack(
-            side="right"
-        )
+        ttk.Button(hang_nut_xem, text="👁️ Vào xem đấu", command=self._bam_xem_dau).pack(side="right")
 
     def cap_nhat_ho_so(self, ho_so: Dict) -> None:
         ten = ho_so.get("ten_hien_thi", "---")
@@ -173,11 +139,10 @@ class BangSanhCho(tk.Frame):
         bac = ho_so.get("bac_xep_hang", "E")
         diem = ho_so.get("diem_xep_hang", 0)
         self.nhan_ho_so.configure(
-            text=f"👤 {ten}   •   Cấp {cap} ({kn} KN)   •   Hạng {bac} ({diem} điểm)"
+            text=f"Người chơi: {ten}  |  Cấp {cap} ({kn} KN)  |  Hạng {bac} ({diem} điểm)"
         )
-        hinh_phat = ho_so.get("hinh_phat") or {}
-        con_cam = ho_so.get("giay_cam_con_lai", hinh_phat.get("con_lai_giay", 0))
-        bat_buoc_thuong = ho_so.get("bat_buoc_dau_thuong", hinh_phat.get("bat_buoc_dau_thuong", False))
+        con_cam = ho_so.get("giay_cam_con_lai", 0)
+        bat_buoc_thuong = ho_so.get("bat_buoc_dau_thuong", False)
         if con_cam > 0 or bat_buoc_thuong:
             ly_do = []
             if con_cam > 0:
@@ -196,7 +161,7 @@ class BangSanhCho(tk.Frame):
             self.nhan_mang.configure(text="● Chế độ Demo Offline", fg="#fde047")
         elif da_ket_noi:
             rtt = f" | RTT: {rtt_ms} ms" if rtt_ms is not None else ""
-            self.nhan_mang.configure(text=f"● Đã kết nối{rtt}", fg="#4ade80")
+            self.nhan_mang.configure(text=f"● Đã kết nối{rtt}", fg="#86efac")
         else:
             self.nhan_mang.configure(text="● Mất kết nối", fg="#fca5a5")
 
@@ -207,25 +172,22 @@ class BangSanhCho(tk.Frame):
             nut.configure(state=trang_thai_nut)
         if dang_tim:
             self.nhan_tim.configure(text=f"⏳ {nhan}")
-            self.khung_tim.pack(fill="x", pady=(10, 0))
+            self.khung_tim.pack(fill="x", pady=(8, 0))
         else:
             self.khung_tim.pack_forget()
 
     def cap_nhat_danh_sach_xem_dau(self, danh_sach: List[Dict]) -> None:
         for muc in self.bang_xem.get_children():
             self.bang_xem.delete(muc)
-        for i, tran in enumerate(danh_sach):
-            tag = "chan" if i % 2 == 0 else "le"
+        for tran in danh_sach:
             self.bang_xem.insert(
-                "",
-                "end",
+                "", "end",
                 values=(
                     tran.get("ma_xem", ""),
                     tran.get("che_do", ""),
                     f"{tran.get('ten_x', '?')} ({tran.get('bac_x', '-')}) vs {tran.get('ten_o', '?')} ({tran.get('bac_o', '-')})",
                     tran.get("so_khan_gia", 0),
                 ),
-                tags=(tag,),
             )
 
     def _bam_doi_ten(self) -> None:

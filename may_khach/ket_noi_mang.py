@@ -34,7 +34,7 @@ LOAI_ECHO = "ECHO"                              # Kiểm thử thông mạng v�
 LOAI_PING = "PING"
 LOAI_PONG = "PONG"
 LOAI_DANG_NHAP = "DANG_NHAP"                    # N01.1
-LOAI_DANG_KY = "DANG_KY"                        # Đăng ký tài khoản
+LOAI_DANG_KY = "DANG_KY"
 LOAI_KHOI_PHUC_PHIEN = "KHOI_PHUC_PHIEN"        # N01.5
 LOAI_DOI_TEN = "DOI_TEN"                        # N02.3
 LOAI_CHOI_VOI_MAY = "CHOI_VOI_MAY"              # N01.4
@@ -56,7 +56,6 @@ LOAI_CHON_THOI_GIAN = "CHON_THOI_GIAN"          # N07.3
 LOAI_DANH_CO = "DANH_CO"                        # N08.1
 LOAI_GUI_CHAT = "TRO_CHUYEN"                    # N09.1
 LOAI_CHOI_LAI = "CHOI_LAI"                      # N09.3
-LOAI_PHAN_HOI_CHOI_LAI = "PHAN_HOI_CHOI_LAI"    # N09.3: Đồng ý / từ chối chơi lại
 LOAI_ROI_PHONG = "ROI_PHONG"                    # N09.4
 
 # --- Mã loại gói tin (type) Máy chủ -> Máy khách ---
@@ -78,8 +77,6 @@ SV_DU_LIEU_GIAI = "GIAI_DAU_RESULT"
 SV_DOI_THU_ROT_MANG = "DOI_THU_MAT_KET_NOI"
 SV_DOI_THU_KET_NOI_LAI = "DOI_THU_KET_NOI_LAI"
 SV_THONG_BAO = "THONG_BAO"
-SV_CAP_NHAT_HO_SO = "CAP_NHAT_HO_SO"
-SV_DE_NGHI_CHOI_LAI = "DE_NGHI_CHOI_LAI"
 SV_LOI = "ERROR"
 
 FILE_PHIEN_CUC_BO = os.path.join(tempfile.gettempdir(), "caro_multiplayer_session.json")

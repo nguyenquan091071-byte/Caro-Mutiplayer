@@ -1,5 +1,5 @@
 -- Caro Multiplayer - DDL chuan theo Caro_ERD va Bao_cao_Caro
--- 23 bang, 4 view, 2 trigger. Khong dung DROP DATABASE.
+-- 24 bang, 4 view, 2 trigger. Khong dung DROP DATABASE.
 CREATE DATABASE IF NOT EXISTS caro_multiplayer CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE caro_multiplayer;
 
@@ -24,7 +24,9 @@ CREATE TABLE IF NOT EXISTS nguoi_choi (
   UNIQUE (ten_hien_thi), FOREIGN KEY (bac_xep_hang) REFERENCES bac_rank(bac), FOREIGN KEY (cap_do) REFERENCES cap_do(cap_do)
 ) ENGINE=InnoDB COMMENT='Nguoi choi va diem';
 CREATE TABLE IF NOT EXISTS tai_khoan (
-  ma_nguoi_choi CHAR(36) PRIMARY KEY, ten_dang_nhap VARCHAR(30) NOT NULL UNIQUE, mat_khau_bam VARCHAR(128) NOT NULL, muoi_bam VARCHAR(32) NOT NULL, ngay_tao DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  ma_nguoi_choi CHAR(36) PRIMARY KEY, ten_dang_nhap VARCHAR(30) NOT NULL UNIQUE,
+  mat_khau_bam VARCHAR(128) NOT NULL, muoi_bam VARCHAR(32) NOT NULL,
+  ngay_tao DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (ma_nguoi_choi) REFERENCES nguoi_choi(ma_nguoi_choi)
 ) ENGINE=InnoDB COMMENT='Tai khoan dang nhap';
 CREATE TABLE IF NOT EXISTS phien_dang_nhap (
@@ -95,7 +97,7 @@ CREATE TABLE IF NOT EXISTS lich_su_xp (
   UNIQUE(ma_tran,ma_nguoi_choi), FOREIGN KEY (ma_nguoi_choi) REFERENCES nguoi_choi(ma_nguoi_choi), FOREIGN KEY (ma_tran) REFERENCES tran_dau(ma_tran), FOREIGN KEY (cap_do_sau) REFERENCES cap_do(cap_do)
 ) ENGINE=InnoDB COMMENT='Lich su XP';
 
-INSERT IGNORE INTO bac_rank VALUES ('A',1000,30,15),('B',750,20,10),('C',500,15,7),('D',250,10,5),('E',0,5,3);
+INSERT IGNORE INTO bac_rank VALUES ('A',1000,30,15),('B',750,20,10),('C',500,15,7),('D',250,10,5),('E',0,5,0);
 INSERT IGNORE INTO cap_do VALUES (1,0,0),(2,100,0),(3,200,0),(4,300,0),(5,400,1),(6,500,1),(7,600,1),(8,700,1),(9,800,1),(10,900,1);
 INSERT IGNORE INTO cau_hinh_bot VALUES (1,'De',1,'Nuoc di co ban'),(2,'Trung binh',2,'Uu tien chan'),(3,'Kho',3,'Heuristic');
 INSERT IGNORE INTO tham_so_he_thong VALUES ('kich_thuoc_ban',19,'o','Ban co 19x19'),('so_quan_thang',5,'quan','Nam quan lien tiep'),('thoi_gian_khoi_phuc',60,'giay','Cua so khoi phuc'),('gioi_han_goi_tin',1048576,'byte','Frame toi da');

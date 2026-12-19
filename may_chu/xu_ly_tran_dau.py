@@ -136,14 +136,6 @@ class XuLyTranDau:
             self._khoa_theo_tran.pop(ma_tran, None)
             self._dong_ho_theo_tran.pop(ma_tran, None)
 
-    def tiep_tuc_sau_khoi_phuc(self, tran: TranDau) -> None:
-        """Đặt lại mốc tính lượt khi người chơi khôi phục kết nối để không bị trừ giờ lúc tạm dừng."""
-        khoa = self._lay_khoa_tran(tran.ma_tran)
-        with khoa:
-            dong_ho = self._dong_ho_theo_tran.get(tran.ma_tran)
-            if dong_ho is not None:
-                dong_ho.bat_dau_luot()
-
     def danh_co(
         self,
         tran: TranDau,
@@ -261,7 +253,7 @@ class XuLyTranDau:
 
         du_lieu_ban_co = {
             "ma_tran": tran.ma_tran,
-            "dong": hang,
+            "hang": hang,
             "cot": cot,
             "phe_quan": phe,
             "nuoc_vua_di": [hang, cot],
@@ -284,21 +276,9 @@ class XuLyTranDau:
                 self._ket_thuc_tran(tran, ket_qua, "du_5_quan", f"Người chơi {phe} giành chiến thắng!")
             )
         elif da_day_ban:
-            if tran.che_do in ("xep_hang", "giai"):
-                tg_x = dong_ho.thoi_gian_x_con_lai or 0
-                tg_o = dong_ho.thoi_gian_o_con_lai or 0
-                if tg_x >= tg_o:
-                    thong_diep.extend(
-                        self._ket_thuc_tran(tran, "X_THANG", "day_ban_co", "Bàn cờ đã đầy! X thắng do dùng ít thời gian hơn.")
-                    )
-                else:
-                    thong_diep.extend(
-                        self._ket_thuc_tran(tran, "O_THANG", "day_ban_co", "Bàn cờ đã đầy! O thắng do dùng ít thời gian hơn.")
-                    )
-            else:
-                thong_diep.extend(
-                    self._ket_thuc_tran(tran, "HOA", "day_ban_co", "Bàn cờ đã đầy, trận đấu hòa!")
-                )
+            thong_diep.extend(
+                self._ket_thuc_tran(tran, "HOA", "day_ban_co", "Bàn cờ đã đầy, trận đấu hòa!")
+            )
 
         return thong_diep
 

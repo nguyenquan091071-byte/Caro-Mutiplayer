@@ -4,8 +4,6 @@
 import tkinter as tk
 from tkinter import ttk
 
-from may_khach.giao_dien.giao_dien_chung import MAU
-
 NOI_DUNG_LUAT_CHOI = """
 1. LUẬT CHƠI CỜ CARO 19×19
 • Bàn cờ kích thước 19×19 (tọa độ hàng 0–18, cột 0–18).
@@ -15,13 +13,13 @@ NOI_DUNG_LUAT_CHOI = """
 
 2. CHẾ ĐỘ CHƠI & ĐỒNG HỒ (3 ĐỒNG HỒ)
 • Đấu với Bot (N01.4): 3 cấp độ (Dễ / Trung bình / Khó), không tính Rank/XP, rời phòng không phạt.
-• Đấu thường / Tạo phòng (N02, N03): Có phòng chờ, chọn quân X/O, chọn thời gian Tự do hoặc Tùy chỉnh (tối đa 15 phút), được Chơi lại (khi đối thủ đồng ý).
+• Đấu thường / Tạo phòng (N02, N03): Có phòng chờ, chọn quân X/O, chọn thời gian Tự do hoặc Tùy chỉnh (tối đa 15 phút), được Chơi lại.
 • Đấu Rank (N04): Ghép cùng bậc hoặc chênh tối đa 1 bậc, vào thẳng bàn cờ 7 phút, random X/O.
 
 3. HỆ THỐNG RANK (E → A), XP (CẤP 1–10) & GIẢI ĐẤU 8 NGƯỜI
 • Bậc Rank: E (0–249), D (≥250), C (≥500), B (≥750), A (≥1000).
 • Giới hạn tối đa 3 ván tính Rank/XP mỗi cặp đấu trong 24 giờ.
-• XP: Thắng +30 XP, Hòa +15 XP, Thua +10 XP. Đạt Cấp 5 (400 XP) mở khóa Đấu Giải 8 người (chia 2 bảng A/B, vòng tròn rồi Bán kết – Chung kết).
+• XP: Thắng +20 XP, Thua +10 XP. Đạt Cấp 5 (400 XP) mở khóa Đấu Giải 8 người (chia 2 bảng A/B, vòng tròn rồi Bán kết – Chung kết).
 
 4. CHỐNG PHÁ GAME & TOÀN VẸN MẠNG (BM)
 • Tốc độ gửi: Tối thiểu 2,5 giây/nước đi; tối đa 1 tin nhắn/5 giây (≤ 300 ký tự).
@@ -33,34 +31,20 @@ NOI_DUNG_LUAT_CHOI = """
 def mo_bang_luat_choi(cha: tk.Misc) -> None:
     cua_so = tk.Toplevel(cha)
     cua_so.title("Hướng dẫn & Luật chơi - Caro 19×19")
-    cua_so.geometry("640x510")
+    cua_so.geometry("620x480")
     cua_so.resizable(False, False)
-    cua_so.configure(bg=MAU["nen"])
     cua_so.transient(cha)
     cua_so.grab_set()
 
-    thanh_tren = tk.Frame(cua_so, bg=MAU["nen_toi"], padx=16, pady=12)
-    thanh_tren.pack(fill="x")
-    tk.Label(
-        thanh_tren,
-        text="📖 HƯỚNG DẪN & LUẬT CHƠI CARO MULTIPLAYER",
-        font=("Segoe UI", 12, "bold"),
-        fg="#f8fafc",
-        bg=MAU["nen_toi"],
-    ).pack(anchor="w")
+    ttk.Label(
+        cua_so, text="HƯỚNG DẪN & LUẬT CHƠI CARO MULTIPLAYER", font=("Segoe UI", 13, "bold")
+    ).pack(pady=(12, 6))
 
-    khung_chu = tk.Frame(cua_so, bg=MAU["the"], highlightbackground=MAU["vien"], highlightthickness=1)
-    khung_chu.pack(fill="both", expand=True, padx=16, pady=14)
+    khung_chu = tk.Frame(cua_so, padx=14, pady=4)
+    khung_chu.pack(fill="both", expand=True)
 
     o_van_ban = tk.Text(
-        khung_chu,
-        wrap="word",
-        font=("Segoe UI", 10),
-        bg=MAU["the"],
-        fg=MAU["chu_chinh"],
-        relief="flat",
-        padx=14,
-        pady=12,
+        khung_chu, wrap="word", font=("Segoe UI", 10), bg="#f8fafc", relief="solid", bd=1, padx=10, pady=8
     )
     thanh_cuon = ttk.Scrollbar(khung_chu, command=o_van_ban.yview)
     o_van_ban.configure(yscrollcommand=thanh_cuon.set)
@@ -71,4 +55,4 @@ def mo_bang_luat_choi(cha: tk.Misc) -> None:
     o_van_ban.pack(side="left", fill="both", expand=True)
     thanh_cuon.pack(side="right", fill="y")
 
-    ttk.Button(cua_so, text="Đã hiểu", style="Primary.TButton", command=cua_so.destroy).pack(pady=(0, 14))
+    ttk.Button(cua_so, text="Đã hiểu", command=cua_so.destroy).pack(pady=10)

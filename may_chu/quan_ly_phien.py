@@ -19,7 +19,6 @@ def bam_khoa_phien(khoa_phien: str) -> str:
 
 
 def _bam_mat_khau(mat_khau: str, muoi: str) -> str:
-    """Băm mật khẩu bằng PBKDF2-HMAC-SHA256."""
     return hashlib.pbkdf2_hmac(
         "sha256", mat_khau.encode("utf-8"), muoi.encode("utf-8"), 100_000
     ).hex()
@@ -49,21 +48,18 @@ class QuanLyPhien:
     def dang_ky(
         self, ten_dang_nhap: str, mat_khau: str, ten_hien_thi: str, sock: Any
     ) -> Dict[str, Any]:
-        """Đăng ký tài khoản mới (tên đăng nhập + mật khẩu + tên hiển thị) và cấp phiên ngay."""
         user = (ten_dang_nhap or "").strip()
         if not re.fullmatch(r"[A-Za-z0-9_.-]{3,30}", user):
             raise LoiNghiepVu(
                 "INVALID_USERNAME",
                 "Tên đăng nhập phải dài 3–30 ký tự, chỉ gồm chữ cái, số và '_', '.', '-'.",
             )
-        pw = mat_khau or ""
-        if not (6 <= len(pw) <= 64):
+        if not (6 <= len(mat_khau or "") <= 64):
             raise LoiNghiepVu("INVALID_PASSWORD", "Mật khẩu phải dài từ 6 đến 64 ký tự.")
 
         ten = (ten_hien_thi or user[:20]).strip()
         if not (1 <= len(ten) <= 20):
             raise LoiNghiepVu("INVALID_NAME", "Tên hiển thị phải từ 1 đến 20 ký tự.")
-
         if self.csdl.tim_tai_khoan(user):
             raise LoiNghiepVu("USERNAME_EXISTS", "Tên đăng nhập đã tồn tại.")
         if self.csdl.tim_nguoi_choi_theo_ten(ten):
@@ -71,17 +67,18 @@ class QuanLyPhien:
 
         ma_nguoi_choi = str(uuid.uuid4())
         muoi = secrets.token_hex(16)
-        mat_khau_bam = _bam_mat_khau(pw, muoi)
+        mat_khau_bam = _bam_mat_khau(mat_khau, muoi)
         try:
             ho_so = self.csdl.tao_tai_khoan(ma_nguoi_choi, user, ten, mat_khau_bam, muoi)
         except Exception as loi:
             if "DUPLICATE" in str(loi).upper() or "1062" in str(loi):
-                raise LoiNghiepVu("USERNAME_EXISTS", "Tên đăng nhập hoặc tên hiển thị đã tồn tại.") from loi
+                raise LoiNghiepVu(
+                    "USERNAME_EXISTS", "Tên đăng nhập hoặc tên hiển thị đã tồn tại."
+                ) from loi
             raise
 
         khoa_phien = self._cap_phien_moi(ma_nguoi_choi)
         self.gan_ket_noi(ma_nguoi_choi, sock)
-
         return {
             "nguoi_choi": ho_so,
             "session_token": khoa_phien,
@@ -96,7 +93,6 @@ class QuanLyPhien:
         ten_dang_nhap: str = "",
         mat_khau: str = "",
     ) -> Dict[str, Any]:
-        # Chế độ 1: Đăng nhập bằng tài khoản + mật khẩu
         user = (ten_dang_nhap or "").strip()
         if user or mat_khau:
             if not user or not mat_khau:
@@ -104,15 +100,14 @@ class QuanLyPhien:
             tk = self.csdl.tim_tai_khoan(user)
             if not tk:
                 raise LoiNghiepVu("INVALID_CREDENTIALS", "Tên đăng nhập hoặc mật khẩu không đúng.")
-            bam_kiem_tra = _bam_mat_khau(mat_khau, tk["muoi_bam"])
-            if not hmac.compare_digest(bam_kiem_tra, tk["mat_khau_bam"]):
+            digest = _bam_mat_khau(mat_khau, tk["muoi_bam"])
+            if not hmac.compare_digest(digest, tk["mat_khau_bam"]):
                 raise LoiNghiepVu("INVALID_CREDENTIALS", "Tên đăng nhập hoặc mật khẩu không đúng.")
 
             ma_nguoi_choi = tk["ma_nguoi_choi"]
             ho_so = self.csdl.lay_nguoi_choi(ma_nguoi_choi)
             if not ho_so:
                 raise LoiNghiepVu("PLAYER_NOT_FOUND", "Không tìm thấy hồ sơ người chơi.")
-
             self._huy_hen_gio_mat_ket_noi(ma_nguoi_choi)
             khoa_phien = self._cap_phien_moi(ma_nguoi_choi)
             self.gan_ket_noi(ma_nguoi_choi, sock)
@@ -124,7 +119,6 @@ class QuanLyPhien:
                 "phong_hoac_tran": None,
             }
 
-        # Chế độ 2: Chơi nhanh bằng tên hiển thị (tương thích ngược)
         ten = (ten_hien_thi or "").strip()
         if not (1 <= len(ten) <= 20):
             raise LoiNghiepVu("INVALID_NAME", "Tên hiển thị phải từ 1 đến 20 ký tự.")

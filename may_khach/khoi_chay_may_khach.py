@@ -12,21 +12,16 @@ from may_khach.giao_dien.bang_dang_nhap import BangDangNhap
 from may_khach.giao_dien.bang_giai_dau import BangGiaiDau
 from may_khach.giao_dien.bang_sanh_cho import BangSanhCho
 from may_khach.giao_dien.bang_xep_hang import BangXepHang
-from may_khach.giao_dien.giao_dien_chung import cau_hinh_theme
 from may_khach.ket_noi_mang import (
     KetNoiMangClient,
     LOAI_DANG_KY,
     LOAI_DANG_NHAP,
     LOAI_KHOI_PHUC_PHIEN,
-    LOAI_LAY_PHONG_DANG_DAU,
-    LOAI_PHAN_HOI_CHOI_LAI,
     SV_BAT_DAU_TRAN,
     SV_CAP_NHAT_BAN_CO,
     SV_CAP_NHAT_DONG_HO,
-    SV_CAP_NHAT_HO_SO,
-    SV_DANG_KY_OK,
     SV_DANG_NHAP_OK,
-    SV_DE_NGHI_CHOI_LAI,
+    SV_DANG_KY_OK,
     SV_DOI_TEN_OK,
     SV_DOI_THU_KET_NOI_LAI,
     SV_DOI_THU_ROT_MANG,
@@ -48,9 +43,8 @@ class UngDungCaroClient:
     def __init__(self) -> None:
         self.root = tk.Tk()
         self.root.title("Caro Multiplayer 19×19 - Nhóm Tứ Quý")
-        self.root.geometry("1020x720")
-        self.root.minsize(960, 680)
-        cau_hinh_theme(self.root)
+        self.root.geometry("960x680")
+        self.root.minsize(920, 650)
 
         self.hang_doi: queue.Queue = queue.Queue()
         self.mang = KetNoiMangClient(self.hang_doi)
@@ -80,14 +74,15 @@ class UngDungCaroClient:
         for mh in self.man_hinh.values():
             mh.pack_forget()
         self.man_hinh[ten].pack(fill="both", expand=True)
-        if ten == "sanh" and not self.che_do_demo and self.mang.dang_ket_noi:
-            self.mang.gui_goi_tin(LOAI_LAY_PHONG_DANG_DAU)
 
     def gui_dang_nhap(self, ten: str) -> None:
         self.mang.gui_goi_tin(LOAI_DANG_NHAP, {"ten_hien_thi": ten})
 
     def gui_dang_nhap_tai_khoan(self, ten_dang_nhap: str, mat_khau: str) -> None:
-        self.mang.gui_goi_tin(LOAI_DANG_NHAP, {"ten_dang_nhap": ten_dang_nhap, "mat_khau": mat_khau})
+        self.mang.gui_goi_tin(
+            LOAI_DANG_NHAP,
+            {"ten_dang_nhap": ten_dang_nhap, "mat_khau": mat_khau},
+        )
 
     def gui_dang_ky(self, ten_dang_nhap: str, mat_khau: str, ten_hien_thi: str) -> None:
         self.mang.gui_goi_tin(
@@ -231,14 +226,7 @@ class UngDungCaroClient:
             self.ho_so["ten_hien_thi"] = d.get("ten_hien_thi", self.ho_so.get("ten_hien_thi"))
             self.man_hinh["sanh"].cap_nhat_ho_so(self.ho_so)
 
-        elif loai == SV_CAP_NHAT_HO_SO:
-            if isinstance(d, dict) and d:
-                self.ho_so = d
-                self.man_hinh["sanh"].cap_nhat_ho_so(self.ho_so)
-
         elif loai in (SV_TRANG_THAI_PHONG, SV_BAT_DAU_TRAN):
-            if loai == SV_BAT_DAU_TRAN and self.cua_so_giai and self.cua_so_giai.winfo_exists():
-                self.cua_so_giai.destroy()
             self.man_hinh["sanh"].dat_trang_thai_tim_tran(False)
             self.man_hinh["ban_co"].nap_trang_thai_phong(d)
             self.hien_man_hinh("ban_co")
@@ -253,7 +241,6 @@ class UngDungCaroClient:
 
         elif loai == SV_KET_THUC_TRAN:
             self.man_hinh["ban_co"].trang_thai = "ket_thuc"
-            self.man_hinh["ban_co"].nut_san_sang.configure(state="disabled")
             if self.man_hinh["ban_co"].che_do == "thuong" and not self.man_hinh["ban_co"].la_khan_gia:
                 self.man_hinh["ban_co"].nut_choi_lai.configure(state="normal")
             messagebox.showinfo("Kết thúc trận đấu", d.get("thong_bao", f"Kết quả: {d.get('ket_qua')}"))
@@ -283,21 +270,6 @@ class UngDungCaroClient:
 
         elif loai == SV_THONG_BAO:
             messagebox.showinfo("Thông báo", d.get("noi_dung", ""))
-
-        elif loai == SV_DE_NGHI_CHOI_LAI:
-            ten_gui = d.get("ten_nguoi_gui", "Đối thủ")
-            dong_y = messagebox.askyesno(
-                "Lời mời chơi lại",
-                f"{ten_gui} muốn chơi lại ván mới. Bạn có đồng ý không?",
-            )
-            self.mang.gui_goi_tin(
-                LOAI_PHAN_HOI_CHOI_LAI,
-                {
-                    "ma_tran": d.get("ma_tran"),
-                    "ma_phong": d.get("ma_phong"),
-                    "dong_y": dong_y,
-                },
-            )
 
     def _khi_dong_ung_dung(self) -> None:
         self.mang.ngat_ket_noi(thong_bao_ui=False)

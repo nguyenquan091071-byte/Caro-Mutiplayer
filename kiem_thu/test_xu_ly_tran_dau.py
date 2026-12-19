@@ -85,10 +85,7 @@ def chay_kiem_thu() -> None:
     )
     xu_ly_bot.danh_co(tran_bot, "user_x", 9, 9, cap_do_bot="kho")
     assert tran_bot.ban_co[9][9] == "X"
-    # Bot nhận bản sao bàn cờ nên không ghi đè được ô (0,0) trên bàn thật;
-    # trên bản sao (0,0) bị đánh dấu "HACK" nên bot chọn ô trống kế tiếp (0,1).
-    assert tran_bot.ban_co[0][0] == ""
-    assert tran_bot.ban_co[0][1] == "O"
+    assert tran_bot.ban_co[0][0] == "O"  # Bot đánh vào (0,0), không bị dính chuỗi "HACK"
 
     print("PASS TOAN BO KIEM THU GIAI DOAN 3!")
 

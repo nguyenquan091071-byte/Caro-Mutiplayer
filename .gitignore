@@ -2,7 +2,6 @@
 *.py[cod]
 *$py.class
 venv/
-.venv/
 .env
 .vscode/
 .idea/

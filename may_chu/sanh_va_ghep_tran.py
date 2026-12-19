@@ -13,7 +13,6 @@ from dung_chung.hang_so import (
     SV_BAT_DAU_TRAN,
     SV_DS_KHAN_GIA,
     SV_KET_THUC_TRAN,
-    SV_TIN_NHAN_MOI,
     SV_TRANG_THAI_PHONG,
     THOI_GIAN_NHANH_GIAY,
     THU_TU_BAC_RANK,
@@ -60,9 +59,6 @@ class TranDau:
     )
     nuoc_vua_di: Optional[Tuple[int, int]] = None
     khan_gia: List[str] = field(default_factory=list)
-    cap_do_bot: str = "trung_binh"  # de | trung_binh | kho (chỉ dùng khi che_do == "may")
-    ma_giai_dau: Optional[str] = None  # liên kết trận giải đấu (che_do == "giai")
-    ma_tran_giai: Optional[str] = None  # mã fixture giai_dau_tran
 
 
 class QuanLySanhVaGhepTran:
@@ -87,115 +83,6 @@ class QuanLySanhVaGhepTran:
     def dang_trong_hang_doi(self, ma_nguoi_choi: str) -> bool:
         with self._khoa:
             return ma_nguoi_choi in self._hang_doi_thuong or ma_nguoi_choi in self._hang_doi_xep_hang
-
-    # --- Tra cứu trận đấu (dùng cho đánh cờ, chat, đồng hồ, giải đấu) ---
-    def lay_tran_cua_nguoi(self, ma_nguoi_choi: str) -> Optional[TranDau]:
-        with self._khoa:
-            ma_tran = self._tran_cua_nguoi.get(ma_nguoi_choi)
-            return self._tran.get(ma_tran) if ma_tran else None
-
-    def lay_tran_theo_ma(self, ma_tran: str) -> Optional[TranDau]:
-        with self._khoa:
-            return self._tran.get(ma_tran)
-
-    def lay_danh_sach_tran_dang_dau(self) -> List[TranDau]:
-        """Trả về các trận đang diễn ra/tạm dừng để luồng đồng hồ duyệt mỗi giây."""
-        with self._khoa:
-            return [t for t in self._tran.values() if t.trang_thai in ("dang_choi", "tam_dung")]
-
-    # --- Chơi với máy (MOD-03) ---
-    def choi_voi_may(self, ma_nguoi_choi: str, cap_do: Any = "trung_binh") -> List[Tuple[str, str, Dict[str, Any]]]:
-        """Tạo trận 1 người vs Bot. Người chơi luôn cầm quân X (đi trước)."""
-        cap_do_chuan = self._chuan_hoa_cap_do_bot(cap_do)
-        with self._khoa:
-            self._kiem_tra_ranh(ma_nguoi_choi)
-            tran = self._tao_tran_dau(
-                che_do="may",
-                nguoi_x=ma_nguoi_choi,
-                nguoi_o=None,
-                che_do_thoi_gian="tu_do",
-                thoi_luong_giay=None,
-                cap_do_bot=cap_do_chuan,
-            )
-            return self._tao_thong_diep_bat_dau_tran(tran)
-
-    @staticmethod
-    def _chuan_hoa_cap_do_bot(cap_do: Any) -> str:
-        if isinstance(cap_do, int):
-            return {1: "de", 2: "trung_binh", 3: "kho"}.get(cap_do, "trung_binh")
-        if isinstance(cap_do, str):
-            k = cap_do.strip().lower()
-            if k in ("1", "de", "dễ", "easy"):
-                return "de"
-            if k in ("3", "kho", "khó", "hard"):
-                return "kho"
-        return "trung_binh"
-
-    def la_thanh_vien_chat(self, ma_nguoi_choi: str, ma_tran: Optional[str] = None, ma_phong: Optional[str] = None) -> bool:
-        """Kiểm tra người chơi có phải thành viên trận/phòng để được chat."""
-        with self._khoa:
-            tran = self._tran.get((ma_tran or "").strip()) if ma_tran else None
-            if tran is None:
-                mt = self._tran_cua_nguoi.get(ma_nguoi_choi)
-                tran = self._tran.get(mt) if mt else None
-            if tran and tran.trang_thai in ("dang_choi", "tam_dung"):
-                return ma_nguoi_choi in (tran.nguoi_choi_x, tran.nguoi_choi_o)
-            ma_phong_thuc = (ma_phong or self._phong_cua_nguoi.get(ma_nguoi_choi) or "").strip().upper()
-            phong = self._phong.get(ma_phong_thuc)
-            return bool(phong and ma_nguoi_choi in phong.thanh_vien)
-
-    # --- Trò chuyện trong phòng/trận (MOD-03/N09.1) ---
-    def gui_chat(
-        self,
-        ma_nguoi_choi: str,
-        ma_tran: Optional[str],
-        ma_phong: Optional[str],
-        noi_dung: str,
-    ) -> List[Tuple[str, str, Dict[str, Any]]]:
-        noi_dung = (noi_dung or "").strip()
-        if not noi_dung:
-            raise LoiNghiepVu("INVALID_CHAT", "Nội dung chat không được để trống.")
-        if len(noi_dung) > 300:
-            raise LoiNghiepVu("MESSAGE_TOO_LONG", "Tin nhắn tối đa 300 ký tự.")
-
-        hs = self.csdl.lay_nguoi_choi(ma_nguoi_choi) or {}
-        ten_nguoi_gui = hs.get("ten_hien_thi", "?")
-
-        with self._khoa:
-            tran = self._tran.get((ma_tran or "").strip()) if ma_tran else None
-            if tran is None:
-                mt = self._tran_cua_nguoi.get(ma_nguoi_choi)
-                tran = self._tran.get(mt) if mt else None
-
-            if tran and tran.trang_thai in ("dang_choi", "tam_dung"):
-                if ma_nguoi_choi not in (tran.nguoi_choi_x, tran.nguoi_choi_o):
-                    raise LoiNghiepVu("NOT_IN_MATCH", "Chỉ người chơi trong trận mới được chat.")
-                nguoi_nhan = [tran.nguoi_choi_x]
-                if tran.nguoi_choi_o:
-                    nguoi_nhan.append(tran.nguoi_choi_o)
-                nguoi_nhan.extend(tran.khan_gia)
-                goi = {
-                    "ma_tran": tran.ma_tran,
-                    "ma_phong": tran.ma_phong,
-                    "ma_nguoi_gui": ma_nguoi_choi,
-                    "ten_nguoi_gui": ten_nguoi_gui,
-                    "noi_dung": noi_dung,
-                }
-                return [(ma, SV_TIN_NHAN_MOI, goi) for ma in nguoi_nhan]
-
-            ma_phong_thuc = (ma_phong or self._phong_cua_nguoi.get(ma_nguoi_choi) or "").strip().upper()
-            phong = self._phong.get(ma_phong_thuc)
-            if phong and ma_nguoi_choi in phong.thanh_vien:
-                goi = {
-                    "ma_phong": phong.ma_phong,
-                    "ma_tran": phong.ma_tran_hien_tai,
-                    "ma_nguoi_gui": ma_nguoi_choi,
-                    "ten_nguoi_gui": ten_nguoi_gui,
-                    "noi_dung": noi_dung,
-                }
-                return [(ma, SV_TIN_NHAN_MOI, goi) for ma in list(phong.thanh_vien.keys())]
-
-        raise LoiNghiepVu("NOT_IN_MATCH", "Bạn không ở trong phòng/trận nào để chat.")
 
     def _kiem_tra_ranh(self, ma_nguoi_choi: str) -> None:
         if ma_nguoi_choi in self._phong_cua_nguoi:
@@ -462,71 +349,6 @@ class QuanLySanhVaGhepTran:
                 tran.khan_gia.remove(ma_nguoi_choi)
             return self._tao_thong_diep_khan_gia(tran)
 
-    # --- Tạo trận trực tiếp (Chơi lại / Giải đấu) ---
-    def tao_tran_truc_tiep(
-        self,
-        nguoi_x: str,
-        nguoi_o: str,
-        che_do: str = "thuong",
-        **kwargs: Any,
-    ) -> Tuple[TranDau, List[Tuple[str, str, Dict[str, Any]]]]:
-        """Tạo trận giữa hai người chơi đã xác định (dùng cho CHOI_LAI)."""
-        with self._khoa:
-            self._kiem_tra_ranh(nguoi_x)
-            self._kiem_tra_ranh(nguoi_o)
-            tran = self._tao_tran_dau(che_do=che_do, nguoi_x=nguoi_x, nguoi_o=nguoi_o, **kwargs)
-            return tran, self._tao_thong_diep_bat_dau_tran(tran)
-
-    def choi_lai_trong_phong(self, ma_phong: str) -> Tuple[TranDau, List[Tuple[str, str, Dict[str, Any]]]]:
-        """Bắt đầu ván mới ngay trong phòng tự tạo khi cả 2 người chơi đồng ý chơi lại."""
-        ma = (ma_phong or "").strip().upper()
-        with self._khoa:
-            phong = self._phong.get(ma)
-            if not phong or phong.trang_thai == "dong":
-                raise LoiNghiepVu("ROOM_NOT_FOUND", "Phòng chơi không còn tồn tại.")
-            if phong.trang_thai != "cho":
-                raise LoiNghiepVu("ROOM_PLAYING", "Phòng đang trong trận đấu khác.")
-            if len(phong.thanh_vien) != 2:
-                raise LoiNghiepVu("ROOM_NOT_READY", "Đối thủ đã rời phòng, không thể chơi lại.")
-
-            for ma_tv in phong.thanh_vien:
-                if ma_tv in self._tran_cua_nguoi:
-                    raise LoiNghiepVu("ALREADY_IN_MATCH", "Một người chơi đang ở trong trận đấu khác.")
-
-            tv_x = next(tv for tv in phong.thanh_vien.values() if tv.phe_quan == "X")
-            tv_o = next(tv for tv in phong.thanh_vien.values() if tv.phe_quan == "O")
-            tran = self._tao_tran_dau(
-                che_do="thuong",
-                nguoi_x=tv_x.ma_nguoi_choi,
-                nguoi_o=tv_o.ma_nguoi_choi,
-                ma_phong=phong.ma_phong,
-                che_do_thoi_gian=phong.che_do_thoi_gian,
-                thoi_luong_giay=phong.thoi_luong_giay,
-            )
-            phong.trang_thai = "dang_choi"
-            phong.ma_tran_hien_tai = tran.ma_tran
-            for tv in phong.thanh_vien.values():
-                tv.da_san_sang = True
-            return tran, self._tao_thong_diep_bat_dau_tran(tran)
-
-    def dung_tran_giai(
-        self, fixture: Dict[str, Any]
-    ) -> Tuple[TranDau, List[Tuple[str, str, Dict[str, Any]]]]:
-        """Dựng TranDau thật từ fixture giai_dau_tran (che_do='giai', 7 phút)."""
-        with self._khoa:
-            self._kiem_tra_ranh(fixture["ma_nguoi_choi_1"])
-            self._kiem_tra_ranh(fixture["ma_nguoi_choi_2"])
-            tran = self._tao_tran_dau(
-                che_do="giai",
-                nguoi_x=fixture["ma_nguoi_choi_1"],
-                nguoi_o=fixture["ma_nguoi_choi_2"],
-                che_do_thoi_gian="nhanh_7_phut",
-                thoi_luong_giay=THOI_GIAN_NHANH_GIAY,
-                ma_giai_dau=fixture.get("ma_giai_dau"),
-                ma_tran_giai=fixture.get("ma_tran_giai"),
-            )
-            return tran, self._tao_thong_diep_bat_dau_tran(tran)
-
     # --- Mất kết nối & Khôi phục phiên 60s (MOD-04) ---
     def xu_ly_mat_ket_noi(self, ma_nguoi_choi: str) -> Tuple[Optional[str], List[Tuple[str, str, Dict[str, Any]]]]:
         """Dọn hàng đợi/khán giả; nếu đang đấu thì tạm dừng trận và trả về mã đối thủ."""
@@ -599,9 +421,6 @@ class QuanLySanhVaGhepTran:
         ma_phong: Optional[str] = None,
         che_do_thoi_gian: str = "tu_do",
         thoi_luong_giay: Optional[int] = None,
-        cap_do_bot: str = "trung_binh",
-        ma_giai_dau: Optional[str] = None,
-        ma_tran_giai: Optional[str] = None,
     ) -> TranDau:
         ma_tran = str(uuid.uuid4())
         ma_xem = self._sinh_ma_xem()
@@ -616,9 +435,6 @@ class QuanLySanhVaGhepTran:
             thoi_luong_giay=thoi_luong_giay,
             thoi_gian_x_con_lai=thoi_luong_giay,
             thoi_gian_o_con_lai=thoi_luong_giay,
-            cap_do_bot=cap_do_bot,
-            ma_giai_dau=ma_giai_dau,
-            ma_tran_giai=ma_tran_giai,
         )
         self._tran[ma_tran] = tran
         self._ma_xem_toi_tran[ma_xem] = ma_tran
@@ -639,9 +455,6 @@ class QuanLySanhVaGhepTran:
         if tran.nguoi_choi_o:
             self._tran_cua_nguoi.pop(tran.nguoi_choi_o, None)
 
-        if tran.che_do != "may":
-            self.csdl.ap_dung_hinh_phat_roi_tran(nguoi_thua, tran.ma_tran, giay_cam=30)
-
         goi_ket_thuc = {
             "ma_tran": tran.ma_tran,
             "ket_qua": ket_qua,
@@ -656,28 +469,6 @@ class QuanLySanhVaGhepTran:
         tran.khan_gia.clear()
         self._ma_xem_toi_tran.pop(tran.ma_xem, None)
         return [(ma, SV_KET_THUC_TRAN, goi_ket_thuc) for ma in nguoi_nhan]
-
-    def don_dep_sau_ket_thuc(self, ma_tran: str) -> None:
-        """Giải phóng chỉ mục người chơi/khán giả/mã xem và đưa phòng về trạng thái chờ sau khi trận kết thúc."""
-        with self._khoa:
-            tran = self._tran.get(ma_tran)
-            if not tran:
-                return
-            for ma in (tran.nguoi_choi_x, tran.nguoi_choi_o):
-                if ma and self._tran_cua_nguoi.get(ma) == ma_tran:
-                    self._tran_cua_nguoi.pop(ma, None)
-            for kg in tran.khan_gia:
-                if self._xem_cua_nguoi.get(kg) == ma_tran:
-                    self._xem_cua_nguoi.pop(kg, None)
-            tran.khan_gia.clear()
-            self._ma_xem_toi_tran.pop(tran.ma_xem, None)
-            if tran.ma_phong and tran.ma_phong in self._phong:
-                phong = self._phong[tran.ma_phong]
-                if phong.ma_tran_hien_tai == ma_tran:
-                    phong.trang_thai = "cho"
-                    phong.ma_tran_hien_tai = None
-                    for tv in phong.thanh_vien.values():
-                        tv.da_san_sang = False
 
     def _dong_goi_phong(self, phong: PhongChoi, ma_nguoi_nhan: str) -> Dict[str, Any]:
         tv_toi = phong.thanh_vien[ma_nguoi_nhan]
